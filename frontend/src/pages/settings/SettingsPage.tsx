@@ -6,6 +6,9 @@ import type { ShopSettings, StateItem } from '../../api/types'
 import { splitServerMessage } from '../../utils/formErrors'
 import BrandingCard from './BrandingCard'
 import LogoCard from './LogoCard'
+import WebsiteCard from './WebsiteCard'
+import { useAuth } from '../../auth/AuthContext'
+import { useFeatures } from '../../hooks/useFeatures'
 
 
 type Form = {
@@ -31,6 +34,8 @@ const toForm = (s: ShopSettings): Form => ({
 
 export default function SettingsPage() {
   const qc = useQueryClient()
+  const { isOwner } = useAuth()
+  const { has } = useFeatures()
   const [f, setF] = useState<Form | null>(null)
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({})
   const [general, setGeneral] = useState<string[]>([])
@@ -119,6 +124,10 @@ export default function SettingsPage() {
         {field('bankIfsc', 'IFSC code')}
         {field('upiId', 'UPI ID (optional)')}
       </Paper>
+
+      {isOwner && has('WEBSITE') && (
+        <Paper sx={{ p: 2, mb: 2, display: 'grid' }}><WebsiteCard /></Paper>
+      )}
 
       {general.length > 0 && <Alert severity="error" sx={{ mb: 2 }}>{general.join('. ')}</Alert>}
       {saved && <Alert severity="success" sx={{ mb: 2 }}>Saved</Alert>}

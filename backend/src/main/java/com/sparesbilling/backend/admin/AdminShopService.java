@@ -34,7 +34,8 @@ import java.util.Set;
 public class AdminShopService {
 
     private static final Set<String> RESERVED_CODES = Set.of(
-            "admin", "platform", "api", "www", "app", "login", "support", "root", "staging", "billing");
+            "admin", "platform", "api", "www", "app", "login", "support", "root", "staging", "billing",
+            "catalog", "shop", "site", "mail", "static", "assets", "cdn", "test");
 
     private final ShopRepository shopRepository;
     private final UserRepository userRepository;
@@ -142,6 +143,62 @@ public class AdminShopService {
         findShop(id);
         featureService.setFeatures(id, parseFeatures(keys));
         return row(id);
+    }
+
+    // ---------- website settings (the Super Admin is not inside any shop, so this is plain SQL for ONE named shop) ----------
+
+    @org.springframework.beans.factory.annotation.Value("${app.public-site.base-domain:achux.in}")
+    private String baseDomain;
+
+    @Transactional(readOnly = true)
+    @SuppressWarnings("unchecked")
+    public com.sparesbilling.backend.website.WebsiteSettingsResponse website(Long id) {
+        Shop shop = findShop(id);
+        String url = "https://" + shop.getCode() + "." + baseDomain;
+        List<Object[]> rows = em.createNativeQuery(
+                "SELECT enabled, show_price, whatsapp, phone, theme, accent_color, tagline, about, hours, "
+                        + "email, map_url, service_text, commitment_text, notice "
+                        + "FROM shop_website WHERE shop_id = :id").setParameter("id", id).getResultList();
+        if (rows.isEmpty()) return com.sparesbilling.backend.website.WebsiteSettingsResponse.defaults(url);
+        Object[] r = rows.get(0);
+        return new com.sparesbilling.backend.website.WebsiteSettingsResponse(
+                (Boolean) r[0], (Boolean) r[1], (String) r[2], (String) r[3], (String) r[4], (String) r[5],
+                (String) r[6], (String) r[7], (String) r[8],
+                (String) r[9], (String) r[10], (String) r[11], (String) r[12], (String) r[13], url);
+    }
+
+    @Transactional
+    public com.sparesbilling.backend.website.WebsiteSettingsResponse saveWebsite(
+            Long id, com.sparesbilling.backend.website.WebsiteSettingsRequest req) {
+        findShop(id);
+        em.createNativeQuery("""
+                INSERT INTO shop_website (shop_id, enabled, show_price, whatsapp, phone, theme, accent_color, tagline, about, hours,
+                                          email, map_url, service_text, commitment_text, notice, updated_at)
+                VALUES (:id, :enabled, :showPrice, CAST(:whatsapp AS VARCHAR), CAST(:phone AS VARCHAR), :theme, CAST(:accent AS VARCHAR),
+                        CAST(:tagline AS VARCHAR), CAST(:about AS TEXT), CAST(:hours AS VARCHAR),
+                        CAST(:email AS VARCHAR), CAST(:mapUrl AS VARCHAR), CAST(:serviceText AS TEXT), CAST(:commitmentText AS TEXT),
+                        CAST(:notice AS VARCHAR), NOW())
+                ON CONFLICT (shop_id) DO UPDATE SET enabled = EXCLUDED.enabled, show_price = EXCLUDED.show_price,
+                    whatsapp = EXCLUDED.whatsapp, phone = EXCLUDED.phone, theme = EXCLUDED.theme,
+                    accent_color = EXCLUDED.accent_color, tagline = EXCLUDED.tagline, about = EXCLUDED.about,
+                    hours = EXCLUDED.hours, email = EXCLUDED.email, map_url = EXCLUDED.map_url,
+                    service_text = EXCLUDED.service_text, commitment_text = EXCLUDED.commitment_text,
+                    notice = EXCLUDED.notice, updated_at = NOW()
+                """)
+                .setParameter("id", id).setParameter("enabled", req.enabled()).setParameter("showPrice", req.showPrice())
+                .setParameter("whatsapp", blank(req.whatsapp())).setParameter("phone", blank(req.phone()))
+                .setParameter("theme", req.theme() == null ? "BLACK_YELLOW" : req.theme())
+                .setParameter("accent", blank(req.accentColor())).setParameter("tagline", blank(req.tagline()))
+                .setParameter("about", blank(req.about())).setParameter("hours", blank(req.hours()))
+                .setParameter("email", blank(req.email())).setParameter("mapUrl", blank(req.mapUrl()))
+                .setParameter("serviceText", blank(req.serviceText())).setParameter("commitmentText", blank(req.commitmentText()))
+                .setParameter("notice", blank(req.notice()))
+                .executeUpdate();
+        return website(id);
+    }
+
+    private static String blank(String s) {
+        return s == null || s.isBlank() ? null : s.trim();
     }
 
     @Transactional

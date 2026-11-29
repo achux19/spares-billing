@@ -27,6 +27,7 @@ export interface Product {
   sellingPrice: number
   listPrice: number | null
   unit: 'NOS' | 'LTR'
+  showOnWebsite: boolean
   stockQty: number
   minStock: number
   rackLocation: string | null
@@ -444,6 +445,7 @@ export interface Branding {
   appName: string
   hasFavicon: boolean
   hasLogo: boolean
+  hasSiteLogo: boolean
   logoHeightMm: number
   logoWidthMm: number
   version: number
@@ -471,3 +473,29 @@ export interface EnquirySummary {
   supplierName: string | null
   itemCount: number
 }
+
+export interface WebsiteSettings {
+  enabled: boolean
+  showPrice: boolean
+  whatsapp: string | null
+  phone: string | null
+  theme: 'BLACK_YELLOW' | 'WHITE_YELLOW' | 'YELLOW'
+  accentColor: string | null
+  tagline: string | null
+  about: string | null
+  hours: string | null
+  email: string | null
+  mapUrl: string | null
+  serviceText: string | null
+  commitmentText: string | null
+  notice: string | null
+  siteUrl: string
+}
+
+export interface WebsiteEnquiry {
+  id: number; name: string; phone: string; email: string | null; product: string | null
+  partNumber: string | null; quantity: string | null; message: string; status: 'NEW' | 'DONE'; createdAt: string
+}
+
+/** One price a part has had. id is null for the current price. */
+export interface PricePoint { id: number | null; mrp: number; sellingPrice: number; current: boolean }

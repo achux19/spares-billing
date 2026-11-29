@@ -20,5 +20,6 @@ public record ProductRequest(
         @Size(max = 50) String rackLocation,
         @Min(0) Integer openingStock,   // used only when creating
         @DecimalMin("0.01") @Digits(integer = 10, fraction = 3) BigDecimal listPrice,   // optional
-        @Pattern(regexp = "NOS|LTR") String unit               // optional, NOS when empty
+        @Pattern(regexp = "NOS|LTR") String unit,              // optional, NOS when empty
+        Boolean showOnWebsite                                   // optional, keeps the current value when empty
 ) {}

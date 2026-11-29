@@ -24,6 +24,8 @@ export default function InvoiceDialog({ id, onClose }: { id: number; onClose: ()
   const { has } = useFeatures()
   const qc = useQueryClient()
   const [printMode, setPrintMode] = useState<'a4' | 'receipt' | null>(null)
+  const [printTick, setPrintTick] = useState(0)
+  const startPrint = (m: 'a4' | 'receipt') => { setPrintMode(m); setPrintTick((t) => t + 1) }
   const [cancelling, setCancelling] = useState(false)
   const [returning, setReturning] = useState(false)
   const [openCn, setOpenCn] = useState<number | null>(null)
@@ -51,14 +53,14 @@ export default function InvoiceDialog({ id, onClose }: { id: number; onClose: ()
   const creditedBefore = notes.reduce((s, n) => s + n.grandTotal, 0)
 
   useEffect(() => {
-    if (!printMode) return
+    if (!printTick || !printMode) return
     const t = setTimeout(() => {
-      printAs(inv ? pdfName(inv.invoiceNo, inv.invoiceDate, inv.customer?.name) : 'Invoice')
-      setPrintMode(null)
-    }, 150)
+      // the printable page stays mounted (it is invisible on screen): phones draw the preview AFTER print() returns
+      void printAs(inv ? pdfName(inv.invoiceNo, inv.invoiceDate, inv.customer?.name) : 'Invoice')
+    }, 300)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [printMode])
+  }, [printTick])
 
   const cancel = useMutation({
     mutationFn: () => api.post(`/invoices/${id}/cancel`, { reason: reason.trim() }),
@@ -214,8 +216,8 @@ export default function InvoiceDialog({ id, onClose }: { id: number; onClose: ()
               {eway.data?.ewayBillNo ? 'E-way bill ✓' : ewayNeeded(inv) ? 'E-way bill (needed)' : 'E-way bill'}
             </Button>
           )}
-          <Button disabled={!inv} onClick={() => setPrintMode('receipt')}>Print receipt</Button>
-          <Button variant="contained" disabled={!inv} onClick={() => setPrintMode('a4')}>Print A4</Button>
+          <Button disabled={!inv} onClick={() => startPrint('receipt')}>Print receipt</Button>
+          <Button variant="contained" disabled={!inv} onClick={() => startPrint('a4')}>Print A4</Button>
           <Button onClick={onClose}>Close</Button>
         </DialogActions>
       </Dialog>

@@ -21,6 +21,7 @@ export default function QuotationDialog({ id, onClose }: { id: number; onClose: 
   const navigate = useNavigate()
   const { draft, update } = useDraft()
   const [printing, setPrinting] = useState(false)
+  const [printTick, setPrintTick] = useState(0)
   const [cancelling, setCancelling] = useState(false)
   const [reason, setReason] = useState('')
   const [error, setError] = useState('')
@@ -32,14 +33,13 @@ export default function QuotationDialog({ id, onClose }: { id: number; onClose: 
   })
 
   useEffect(() => {
-    if (!printing) return
+    if (!printTick || !printing) return
     const t = setTimeout(() => {
-      printAs(q ? pdfName(q.quotationNo, q.quotationDate, q.buyerName) : 'Quotation')
-      setPrinting(false)
-    }, 150)
+      void printAs(q ? pdfName(q.quotationNo, q.quotationDate, q.buyerName) : 'Quotation')
+    }, 300)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [printing])
+  }, [printTick])
 
   const cancel = useMutation({
     mutationFn: () => api.post(`/quotations/${id}/cancel`, { reason: reason.trim() }),
@@ -191,7 +191,7 @@ export default function QuotationDialog({ id, onClose }: { id: number; onClose: 
           {open && <Button color="warning" disabled={busy} onClick={createBill}>
             {busy ? 'Preparing…' : 'Create bill'}
           </Button>}
-          <Button variant="contained" disabled={!q} onClick={() => setPrinting(true)}>Print A4</Button>
+          <Button variant="contained" disabled={!q} onClick={() => { setPrinting(true); setPrintTick((t) => t + 1) }}>Print A4</Button>
           <Button onClick={onClose}>Close</Button>
         </DialogActions>
       </Dialog>

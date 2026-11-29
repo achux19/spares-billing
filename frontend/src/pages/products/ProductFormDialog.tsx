@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
-  Alert, Box, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, TextField, Typography,
+  Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, TextField, Typography,
 } from '@mui/material'
 import { api, errorMessage } from '../../api/client'
 import { inr, type NameItem, type Product } from '../../api/types'
+import { useFeatures } from '../../hooks/useFeatures'
+import PartPhotos from '../../components/PartPhotos'
 
 interface Props {
   product: Product | null // null = create
@@ -119,12 +121,12 @@ function validate(f: Form, isEdit: boolean): Errors {
 
 export default function ProductFormDialog({ product, brands, categories, onClose }: Props) {
   const qc = useQueryClient()
+  const { has } = useFeatures()
   const isEdit = product !== null
+  const [showWeb, setShowWeb] = useState<boolean>(product?.showOnWebsite ?? true)
   const [f, setF] = useState<Form>(() => makeInitial(product))
   const [errors, setErrors] = useState<Errors>({})
   const [general, setGeneral] = useState<string[]>([])
-  // Once you type an MRP yourself (or the part already has one), it is no longer filled in for you
-  const [mrpTouched, setMrpTouched] = useState<boolean>(isEdit && !!product?.mrp)
 
   // Part-number check: runs when you leave the box (or change the brand)
   const [partWarn, setPartWarn] = useState('')
@@ -158,9 +160,25 @@ export default function ProductFormDialog({ product, brands, categories, onClose
     if (k === 'purchasePrice' && next.listPrice !== '' && list > 0 && value !== '' && !isNaN(Number(value)))
       next.discount = str((1 - Number(value) / list) * 100)
 
-    if (k === 'mrp') setMrpTouched(true)
-    else if (!mrpTouched && (k === 'listPrice' || k === 'gstRate' || k === 'sellingPrice'))
-      next.mrp = next.sellingPrice // until you type your own MRP, it follows the selling price
+    // Typing the selling price (GST included) works the other boxes out:
+    //  - the list price = selling price without GST (the purchase price stays, so the discount moves instead)
+    //  - the MRP is set to the selling price. You can still change the MRP yourself afterwards, any time.
+    if (k === 'sellingPrice') {
+      const sell = Number(value)
+      if (value !== '' && sell > 0) {
+        const listNow = Math.round((sell * 100 / (100 + (Number(next.gstRate) || 0))) * 1000) / 1000
+        next.listPrice = String(listNow)
+        // the supplier discount stays exactly as entered; the purchase price follows the new list price
+        if (next.discount !== '' && !isNaN(Number(next.discount)))
+          next.purchasePrice = str(listNow * (1 - Number(next.discount) / 100))
+        else if (next.purchasePrice !== '' && listNow > 0 && !isNaN(Number(next.purchasePrice)))
+          next.discount = str((1 - Number(next.purchasePrice) / listNow) * 100)
+      }
+    }
+    // whenever the selling price changes (typed, or worked out from the list price / GST), the MRP follows it
+    if (k === 'sellingPrice' || k === 'listPrice' || k === 'gstRate') {
+      if ((next.sellingPrice !== '' && next.listPrice !== '') || k === 'sellingPrice') next.mrp = next.sellingPrice
+    }
 
     setF(next)
     setErrors({
@@ -205,6 +223,7 @@ export default function ProductFormDialog({ product, brands, categories, onClose
         sellingPrice: Number(f.sellingPrice),
         listPrice: f.listPrice === '' ? null : Number(f.listPrice),
         unit: f.unit,
+        showOnWebsite: showWeb,
         minStock: Number(f.minStock) || 0,
         rackLocation: f.rackLocation.trim() || null,
         openingStock: isEdit ? null : Number(f.openingStock) || 0,
@@ -213,6 +232,7 @@ export default function ProductFormDialog({ product, brands, categories, onClose
     },
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['products'] })
+      qc.invalidateQueries({ queryKey: ['product-prices'] })
       qc.invalidateQueries({ queryKey: ['product-live'] }) // unfinished bills, purchases and quotations pick up the new values
       onClose()
     },
@@ -271,6 +291,17 @@ export default function ProductFormDialog({ product, brands, categories, onClose
             <MenuItem value="NOS">NOS</MenuItem>
             <MenuItem value="LTR">LTR</MenuItem>
           </TextField>
+          {has('WEBSITE') && (
+            <FormControlLabel sx={{ gridColumn: { sm: '1 / -1' } }}
+              control={<Checkbox checked={showWeb} onChange={(e) => setShowWeb(e.target.checked)} />}
+              label="Show this part on my customer website" />
+          )}
+          {has('WEBSITE') && isEdit && product && <PartPhotos productId={product.id} />}
+          {has('WEBSITE') && !isEdit && (
+            <Typography variant="caption" color="text.secondary" sx={{ gridColumn: { sm: '1 / -1' } }}>
+              Save the part first, then open it again to add photos.
+            </Typography>
+          )}
           {!isEdit && (
             <TextField label="Opening stock" type="number"
               {...field('openingStock', 'Quantity already on the shelf today')} />

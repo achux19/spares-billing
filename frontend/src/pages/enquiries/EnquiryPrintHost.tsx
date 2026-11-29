@@ -21,9 +21,9 @@ export default function EnquiryPrintHost({ id, onDone }: { id: number; onDone: (
   useEffect(() => {
     if (!ready || !enq.data) return
     const t = setTimeout(() => {
-      printAs(pdfName(enq.data!.enquiryNo, enq.data!.enquiryDate, enq.data!.supplierName))
-      onDone()
-    }, 200)
+      // onDone removes the printable page, so it must wait until printing has finished (phones print after print() returns)
+      void printAs(pdfName(enq.data!.enquiryNo, enq.data!.enquiryDate, enq.data!.supplierName)).then(onDone)
+    }, 300)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready])

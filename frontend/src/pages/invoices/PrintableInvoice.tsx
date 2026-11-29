@@ -128,6 +128,16 @@ ewayNo?: string | null
               <b>Amount in words:</b><br />{amountInWords(inv.grandTotal)}
               <br /><br />
               <small>Rates are inclusive of GST. Goods once sold will not be taken back without a bill.</small>
+              {(inv.shop.bankAccountNo || inv.shop.upiId) && (
+                <div style={{ marginTop: 10 }}>
+                  <b>Bank details</b>
+                  {inv.shop.bankAccountName && <div>Account name: {inv.shop.bankAccountName}</div>}
+                  {inv.shop.bankName && <div>Bank and branch: {inv.shop.bankName}</div>}
+                  {inv.shop.bankAccountNo && <div>Account number: {inv.shop.bankAccountNo}</div>}
+                  {inv.shop.bankIfsc && <div>IFSC: {inv.shop.bankIfsc}</div>}
+                  {inv.shop.upiId && <div>UPI: {inv.shop.upiId}</div>}
+                </div>
+              )}
             </td>
             <td style={{ padding: 0 }}>
               <table>

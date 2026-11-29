@@ -20,7 +20,7 @@ const blobToDataUrl = (blob: Blob) =>
 
 // Images are fetched with the login token (a plain <img src> carries no token, so the server would not know
 // which shop's picture to send) and kept in memory as data URLs.
-function useBrandImage(kind: 'logo' | 'favicon', has: boolean | undefined, version: number | undefined): string | null {
+function useBrandImage(kind: 'logo' | 'favicon' | 'site-logo', has: boolean | undefined, version: number | undefined): string | null {
   const q = useQuery({
     queryKey: [kind, version],
     enabled: !!has,
@@ -40,4 +40,10 @@ export function useLogo(): string | null {
 export function useFavicon(): string | null {
   const { data: b } = useBranding()
   return useBrandImage('favicon', b?.hasFavicon, b?.version)
+}
+
+/** The separate logo for the customer website as a data URL (null when none). */
+export function useSiteLogo(): string | null {
+  const { data: b } = useBranding()
+  return useBrandImage('site-logo', b?.hasSiteLogo, b?.version)
 }

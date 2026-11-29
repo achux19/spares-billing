@@ -50,6 +50,29 @@ public class BrandingController {
         return service.setLogo(file);
     }
 
+    /** The website logo (login needed; the public website has its own /api/public/logo). */
+    @GetMapping("/site-logo")
+    public ResponseEntity<byte[]> siteLogo() {
+        Branding b = service.find();
+        if (b.getSiteLogoData() == null) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(b.getSiteLogoType()))
+                .cacheControl(CacheControl.noCache().cachePrivate())
+                .body(b.getSiteLogoData());
+    }
+
+    @PostMapping(value = "/site-logo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('OWNER')")
+    public BrandingResponse uploadSiteLogo(@RequestParam("file") MultipartFile file) {
+        return service.setSiteLogo(file);
+    }
+
+    @DeleteMapping("/site-logo")
+    @PreAuthorize("hasRole('OWNER')")
+    public BrandingResponse clearSiteLogo() {
+        return service.clearSiteLogo();
+    }
+
     @PutMapping("/logo-size")
     @PreAuthorize("hasRole('OWNER')")
     public BrandingResponse logoSize(@Valid @RequestBody LogoSizeRequest req) {

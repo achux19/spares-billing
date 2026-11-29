@@ -13,6 +13,8 @@ import PrintableCreditNote from './PrintableCreditNote'
 
 export default function CreditNoteDialog({ id, onClose }: { id: number; onClose: () => void }) {
   const [printMode, setPrintMode] = useState<'a4' | 'receipt' | null>(null)
+  const [printTick, setPrintTick] = useState(0)
+  const startPrint = (m: 'a4' | 'receipt') => { setPrintMode(m); setPrintTick((t) => t + 1) }
 
   const { data: cn, isLoading, error } = useQuery({
     queryKey: ['credit-note', id],
@@ -20,14 +22,13 @@ export default function CreditNoteDialog({ id, onClose }: { id: number; onClose:
   })
 
   useEffect(() => {
-    if (!printMode) return
+    if (!printTick || !printMode) return
     const t = setTimeout(() => {
-      printAs(cn ? pdfName(cn.creditNoteNo, cn.creditNoteDate, cn.customer?.name) : 'Credit note')
-      setPrintMode(null)
-    }, 150)
+      void printAs(cn ? pdfName(cn.creditNoteNo, cn.creditNoteDate, cn.customer?.name) : 'Credit note')
+    }, 300)
     return () => clearTimeout(t)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [printMode])
+  }, [printTick])
 
   const igst = (cn?.igstTotal ?? 0) > 0
 
@@ -85,8 +86,8 @@ export default function CreditNoteDialog({ id, onClose }: { id: number; onClose:
           )}
         </DialogContent>
         <DialogActions>
-          <Button disabled={!cn} onClick={() => setPrintMode('receipt')}>Print receipt</Button>
-          <Button variant="contained" disabled={!cn} onClick={() => setPrintMode('a4')}>Print A4</Button>
+          <Button disabled={!cn} onClick={() => startPrint('receipt')}>Print receipt</Button>
+          <Button variant="contained" disabled={!cn} onClick={() => startPrint('a4')}>Print A4</Button>
           <Button onClick={onClose}>Close</Button>
         </DialogActions>
       </Dialog>

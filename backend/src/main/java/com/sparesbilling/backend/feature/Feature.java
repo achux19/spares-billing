@@ -6,7 +6,8 @@ public enum Feature {
     QUOTATIONS("Quotations"),
     CREDIT_NOTES("Returns (credit notes)"),
     EWAY("E-way bill helper"),
-    REPORTS("Reports");
+    REPORTS("Reports"),
+    WEBSITE("Customer website");
 
     private final String label;
 

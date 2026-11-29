@@ -9,7 +9,8 @@ import DeleteIcon from '@mui/icons-material/Delete'
 import { RowMover, moveItem, useRowReorder } from '../../components/RowReorder'
 import { api, errorMessage } from '../../api/client'
 import { inr, type Customer, type InvoiceResult, type PayMethod, type Product } from '../../api/types'
-import type { Line, PayMode } from '../../billing/DraftContext'
+import { unitPriceOf, type Line, type PayMode } from '../../billing/DraftContext'
+import PriceSelect from './PriceSelect'
 import CustomerPicker from './CustomerPicker'
 import { useDraft } from '../../billing/DraftContext'
 import ProductSearch from './ProductSearch'
@@ -21,7 +22,7 @@ const r2 = (n: number) => Math.round(n * 100) / 100
 const withPct = (l: Line, patch: Partial<Line>): Line => {
   const next = { ...l, ...patch }
   if (next.discountPct) {
-    const gross = r2(next.product.sellingPrice * (Number(next.qty) || 0))
+    const gross = r2(unitPriceOf(next) * (Number(next.qty) || 0))
     next.discount = String(r2((gross * Number(next.discountPct)) / 100))
   }
   return next
@@ -54,7 +55,7 @@ export default function BillingPage() {
   // ---- totals (same rule as the server: sum of lines, rounded to the nearest rupee) ----
   const calc = lines.map((l) => {
     const qty = Number(l.qty) || 0
-    const gross = r2(l.product.sellingPrice * qty)
+    const gross = r2(unitPriceOf(l) * qty)
     const disc = Number(l.discount) || 0
     return { qty, gross, disc, net: r2(gross - disc) }
   })
@@ -158,10 +159,13 @@ export default function BillingPage() {
     mutationFn: async () => {
       const body = {
         customerId: customer?.id ?? null,
+        walkInName: customer ? null : (draft.walkInName ?? '').trim() || null,
+        walkInPhone: customer ? null : (draft.walkInPhone ?? '').trim() || null,
         items: lines.map((l) => ({
           productId: l.product.id,
           quantity: Number(l.qty),
           discountAmount: Number(l.discount) || 0,
+          priceId: l.priceId ?? null,
         })),
         paidAmount: mode === 'FULL' ? null : paying,
         paymentMethod: method,
@@ -247,7 +251,10 @@ export default function BillingPage() {
                         {l.product.name} · GST {l.product.gstRate}% · Stock {l.product.stockQty}
                       </Typography>
                     </TableCell>
-                    <TableCell align="right">{inr(l.product.sellingPrice)}</TableCell>
+                    <TableCell align="right" sx={{ minWidth: 150 }}>
+                      <PriceSelect line={l} onPick={(pt) => updateLine(l.product.id,
+                        pt && !pt.current ? { priceId: pt.id, price: pt.sellingPrice } : { priceId: null, price: null })} />
+                    </TableCell>
                     <TableCell align="right">
                       <TextField size="small" type="number" fullWidth value={l.qty} error={over}
                         inputRef={(el) => { qtyRefs.current[l.product.id] = el }}
@@ -288,6 +295,16 @@ export default function BillingPage() {
       <Box sx={{ display: 'grid', gap: 2 }}>
         <Paper sx={{ p: 2 }}>
           <CustomerPicker value={customer} onChange={setCustomer} />
+          {isWalkIn && (
+            <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1, mt: 1.5 }}>
+              <TextField size="small" label="Walk-in name (optional)" value={draft.walkInName ?? ''}
+                inputProps={{ maxLength: 100 }}
+                onChange={(e) => update((d) => ({ ...d, walkInName: e.target.value }))} />
+              <TextField size="small" label="Phone (optional)" value={draft.walkInPhone ?? ''}
+                inputProps={{ maxLength: 20, inputMode: 'tel' }}
+                onChange={(e) => update((d) => ({ ...d, walkInPhone: e.target.value }))} />
+            </Box>
+          )}
         </Paper>
 
         <Paper sx={{ p: 2 }}>

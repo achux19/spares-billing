@@ -40,6 +40,7 @@ const NAV: Entry[] = [
     ],
   },
   { label: 'Customers', to: '/customers' },
+  { label: 'Website enquiries', to: '/website-enquiries', ownerOnly: true, feature: 'WEBSITE' },
   { label: 'Reports', to: '/reports', ownerOnly: true, feature: 'REPORTS' },
 ]
 
@@ -48,11 +49,12 @@ const matches = (pathname: string, to: string) =>
 
 const navSx = (active: boolean): SxProps<Theme> => ({
   height: 64,
-  px: 1.75,
+  px: 2,
   borderRadius: 0,
   textTransform: 'none',
   fontSize: 15,
-  fontWeight: active ? 700 : 500,
+  fontWeight: 700,
+  letterSpacing: 0.2,
   color: active ? 'primary.main' : 'text.primary',
   borderBottom: '3px solid',
   borderColor: active ? 'primary.main' : 'transparent',
@@ -73,9 +75,10 @@ function NavGroup({ group, pathname, has }: { group: Group; pathname: string; ha
         {group.label}
       </Button>
       <Menu anchorEl={anchor} open={!!anchor} onClose={() => setAnchor(null)}
-        slotProps={{ paper: { sx: { minWidth: 220, mt: 0.5 } } }}>
+        slotProps={{ paper: { sx: { minWidth: 230, mt: 0.5 } } }}>
         {items.map((i) => (
           <MenuItem key={i.to} selected={matches(pathname, i.to)}
+            sx={{ fontWeight: 600, py: 1.1, '&.Mui-selected': { fontWeight: 800 } }}
             onClick={() => { setAnchor(null); navigate(i.to) }}>
             {i.label}
           </MenuItem>
@@ -115,7 +118,7 @@ export default function Layout() {
             {branding?.hasFavicon && (
               <Box component="img" src={favicon ?? ''} alt="" sx={{ width: 28, height: 28, borderRadius: 1 }} />
             )}
-            <Typography variant="h6" noWrap sx={{ fontWeight: 800, color: 'primary.main', maxWidth: { xs: 160, md: 260 } }}>
+            <Typography variant="h6" noWrap sx={{ fontWeight: 800, color: 'primary.main', letterSpacing: 0.3, maxWidth: { xs: 160, md: 260 } }}>
               {appName}
             </Typography>
           </Box>
@@ -159,24 +162,36 @@ export default function Layout() {
         </Toolbar>
       </AppBar>
 
-      <Drawer open={drawer} onClose={() => setDrawer(false)}>
-        <Box sx={{ width: 270 }} role="navigation">
-          <Typography variant="h6" sx={{ p: 2, fontWeight: 800, color: 'primary.main' }}>{appName}</Typography>
-          <Divider />
-          <List dense>
+      <Drawer open={drawer} onClose={() => setDrawer(false)}
+        slotProps={{ paper: { sx: { bgcolor: 'background.paper' } } }}>
+        <Box sx={{ width: 280 }} role="navigation">
+          <Box sx={{ px: 2, py: 2.2, borderBottom: 1, borderColor: 'divider' }}>
+            <Typography sx={{ fontWeight: 800, fontSize: 20, color: 'primary.main', letterSpacing: 0.3 }}>{appName}</Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 600 }}>{user?.username} · {user?.role}</Typography>
+          </Box>
+          <List disablePadding>
             {visible.map((e) =>
               isGroup(e) ? (
                 <Box key={e.label}>
-                  <ListSubheader sx={{ lineHeight: '32px', mt: 1 }}>{e.label.toUpperCase()}</ListSubheader>
+                  {/* group heading: a solid blue strip with white letters */}
+                  <ListSubheader disableSticky sx={{ bgcolor: 'primary.main', color: 'primary.contrastText', fontWeight: 800,
+                    letterSpacing: 1.4, fontSize: 12.5, lineHeight: '36px', mt: 0.5 }}>
+                    {e.label.toUpperCase()}
+                  </ListSubheader>
                   {e.items.filter((i) => (!i.ownerOnly || isOwner) && has(i.feature)).map((i) => (
-                    <ListItemButton key={i.to} selected={matches(pathname, i.to)} onClick={() => go(i.to)}>
-                      <ListItemText primary={i.label} />
+                    <ListItemButton key={i.to} selected={matches(pathname, i.to)} onClick={() => go(i.to)}
+                      sx={{ pl: 4, py: 1.1, borderLeft: '4px solid transparent',
+                        '&.Mui-selected': { bgcolor: 'action.selected', borderLeftColor: 'primary.main' },
+                        '&.Mui-selected .MuiListItemText-primary': { fontWeight: 800, color: 'primary.main' } }}>
+                      <ListItemText primary={i.label} slotProps={{ primary: { sx: { fontWeight: 500 } } }} />
                     </ListItemButton>
                   ))}
                 </Box>
               ) : (
-                <ListItemButton key={e.to} selected={matches(pathname, e.to)} onClick={() => go(e.to)}>
-                  <ListItemText primary={e.label} />
+                <ListItemButton key={e.to} selected={matches(pathname, e.to)} onClick={() => go(e.to)}
+                  sx={{ py: 1.3, bgcolor: 'action.hover', mt: 0.5, borderLeft: '4px solid transparent',
+                    '&.Mui-selected': { borderLeftColor: 'primary.main' } }}>
+                  <ListItemText primary={e.label} slotProps={{ primary: { sx: { fontWeight: 800 } } }} />
                 </ListItemButton>
               ),
             )}

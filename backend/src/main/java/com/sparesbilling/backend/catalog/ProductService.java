@@ -25,6 +25,7 @@ public class ProductService {
     private final BrandRepository brandRepository;
     private final CategoryRepository categoryRepository;
     private final StockService stockService;
+    private final ProductPriceService priceService;
     private final StockMovementRepository movementRepository;
     private final CurrentUser currentUser;
 
@@ -108,6 +109,7 @@ public class ProductService {
         Product p = new Product();
         apply(p, req);
         p = productRepository.saveAndFlush(p);
+        priceService.record(p);
 
         int opening = req.openingStock() == null ? 0 : req.openingStock();
         if (opening > 0) {
@@ -121,7 +123,14 @@ public class ProductService {
     public ProductResponse update(Long id, ProductRequest req) {
         Product p = find(id);
         apply(p, req);                        // stock is NOT changed here
-        return toResponse(productRepository.saveAndFlush(p));
+        Product saved = productRepository.saveAndFlush(p);
+        priceService.record(saved);           // remembers the old price when MRP or selling price changed
+        return toResponse(saved);
+    }
+
+    @Transactional(readOnly = true)
+    public java.util.List<ProductPriceService.Point> prices(Long id) {
+        return priceService.points(find(id));
     }
 
     @Transactional
@@ -177,6 +186,7 @@ public class ProductService {
         p.setMrp(req.mrp());
         p.setPurchasePrice(req.purchasePrice());
         p.setSellingPrice(req.sellingPrice());
+        if (req.showOnWebsite() != null) p.setShowOnWebsite(req.showOnWebsite());
         p.setListPrice(req.listPrice());
         p.setUnit(req.unit() == null || req.unit().isBlank() ? "NOS" : req.unit());
         p.setMinStock(req.minStock() == null ? 0 : req.minStock());

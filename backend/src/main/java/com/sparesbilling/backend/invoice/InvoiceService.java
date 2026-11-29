@@ -53,6 +53,7 @@ public class InvoiceService {
     private final CustomerRepository customerRepository;
     private final ShopSettingsRepository shopRepository;
     private final StockService stockService;
+    private final com.sparesbilling.backend.catalog.ProductPriceService priceService;
     private final CurrentUser currentUser;
     private final LedgerService ledgerService;
     private final CreditNoteItemRepository creditNoteItemRepository;
@@ -77,6 +78,8 @@ public class InvoiceService {
                         cb.like(cb.lower(c.<String>get("phone")), pattern)));
                 ps.add(cb.or(
                         cb.like(cb.lower(root.<String>get("invoiceNo")), pattern),
+                        cb.like(cb.lower(root.<String>get("walkInName")), pattern),
+                        cb.like(cb.lower(root.<String>get("walkInPhone")), pattern),
                         root.get("customerId").in(sub)));
             }
             if (customerId != null) ps.add(cb.equal(root.get("customerId"), customerId));
@@ -137,6 +140,10 @@ public class InvoiceService {
         inv.setInvoiceNo(nextInvoiceNo(today, shop.getInvoicePrefix()));
         inv.setInvoiceDate(today);
         inv.setCustomerId(customer == null ? null : customer.getId());
+        if (customer == null) {
+            inv.setWalkInName(ContactRules.blankToNull(req.walkInName()));
+            inv.setWalkInPhone(ContactRules.normalizePhone(req.walkInPhone()));
+        }
         inv.setPlaceOfSupplyState(placeOfSupply);
         inv.setCreatedBy(currentUser.id());
         inv = invoiceRepository.saveAndFlush(inv);          // the stock movements need the invoice id
@@ -161,7 +168,7 @@ public class InvoiceService {
             if (!p.isActive()) {
                 throw new IllegalArgumentException(p.getPartNumber() + " is inactive and cannot be sold");
             }
-            BigDecimal unitPrice = p.getSellingPrice();
+            BigDecimal unitPrice = it.priceId() == null ? p.getSellingPrice() : priceService.resolve(p, it.priceId());
             if (unitPrice.signum() <= 0) {
                 throw new IllegalArgumentException("Selling price is not set for " + p.getPartNumber());
             }
@@ -330,6 +337,9 @@ public class InvoiceService {
                     .map(c -> new InvoiceResponse.Buyer(c.getId(), c.getName(), c.getPhone(), c.getGstin(),
                             c.getAddress(), c.getStateCode(), StateCodes.name(c.getStateCode())))
                     .orElse(null);
+        } else if (i.getWalkInName() != null || i.getWalkInPhone() != null) {
+            // a named walk-in: shown like a customer on the print, but has no account (id null)
+            buyer = new InvoiceResponse.Buyer(null, i.getWalkInName(), i.getWalkInPhone(), null, null, null, null);
         }
 
         Map<Long, Integer> returned = i.getItems().isEmpty() ? Map.of()

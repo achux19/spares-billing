@@ -17,6 +17,7 @@ import PaymentsPage from './pages/payments/PaymentsPage'
 import AccountPage from './pages/account/AccountPage'
 import PurchasesPage from './pages/purchases/PurchasesPage'
 import PurchaseEntryPage from './pages/purchases/PurchaseEntryPage'
+import WebsiteEnquiriesPage from './pages/website/WebsiteEnquiriesPage'
 import EnquiriesPage from './pages/enquiries/EnquiriesPage'
 import EnquiryFormPage from './pages/enquiries/EnquiryFormPage'
 import SuppliersPage from './pages/suppliers/SuppliersPage'
@@ -64,6 +65,9 @@ export default function App() {
                     <Route path="/enquiries" element={<EnquiriesPage />} />
                     <Route path="/enquiries/new" element={<EnquiryFormPage />} />
                     <Route path="/enquiries/:id/edit" element={<EnquiryFormPage />} />
+                  </Route>
+                  <Route element={<ProtectedRoute feature="WEBSITE" />}>
+                    <Route path="/website-enquiries" element={<WebsiteEnquiriesPage />} />
                   </Route>
                   <Route element={<ProtectedRoute feature="REPORTS" />}>
                     <Route path="/reports" element={<ReportsPage />} />

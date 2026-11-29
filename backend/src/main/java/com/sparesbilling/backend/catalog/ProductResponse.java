@@ -11,7 +11,8 @@ public record ProductResponse(
         int stockQty, int minStock, String rackLocation,
         boolean active, boolean lowStock,
         BigDecimal listPrice,
-        String unit
+        String unit,
+        boolean showOnWebsite
 ) {
     public static ProductResponse from(Product p, boolean showCost) {
         Brand b = p.getBrand();
@@ -28,6 +29,7 @@ public record ProductResponse(
                 p.isActive(),
                 p.getStockQty() <= p.getMinStock(),
                 p.getListPrice(),
-                p.getUnit());
+                p.getUnit(),
+                p.isShowOnWebsite());
     }
 }

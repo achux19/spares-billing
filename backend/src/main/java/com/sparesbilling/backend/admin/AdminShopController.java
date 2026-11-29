@@ -45,6 +45,18 @@ public class AdminShopController {
         return service.setFeatures(id, req.features());
     }
 
+    /** The Super Admin can see and change any shop's website settings (overrides the owner). */
+    @GetMapping("/shops/{id}/website")
+    public com.sparesbilling.backend.website.WebsiteSettingsResponse website(@PathVariable Long id) {
+        return service.website(id);
+    }
+
+    @PutMapping("/shops/{id}/website")
+    public com.sparesbilling.backend.website.WebsiteSettingsResponse saveWebsite(
+            @PathVariable Long id, @Valid @RequestBody com.sparesbilling.backend.website.WebsiteSettingsRequest req) {
+        return service.saveWebsite(id, req);
+    }
+
     @GetMapping("/shops/{id}/users")
     public List<ShopUserRow> users(@PathVariable Long id) { return service.users(id); }
 

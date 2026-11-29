@@ -36,6 +36,7 @@ public class PurchaseService {
     private final SupplierRepository supplierRepository;
     private final ProductRepository productRepository;
     private final StockService stockService;
+    private final com.sparesbilling.backend.catalog.ProductPriceService priceService;
     private final CurrentUser currentUser;
 
     // ---------- reads ----------
@@ -148,6 +149,7 @@ public class PurchaseService {
             if (prod.getSellingPrice().compareTo(prod.getMrp()) > 0) {
                 prod.setMrp(prod.getSellingPrice());   // MRP can never be below the selling price
             }
+            priceService.record(prod);
         }
 
         BigDecimal paid = req.paidAmount() == null

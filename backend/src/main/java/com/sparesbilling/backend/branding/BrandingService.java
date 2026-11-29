@@ -77,6 +77,35 @@ public class BrandingService {
         return BrandingResponse.from(b);
     }
 
+    /** A separate logo for the customer website. Same rules as the print logo; when empty the website uses the print logo. */
+    @Transactional
+    public BrandingResponse setSiteLogo(MultipartFile file) {
+        if (file == null || file.isEmpty()) throw new IllegalArgumentException("Choose an image first");
+        if (file.getSize() > MAX_LOGO_BYTES) throw new IllegalArgumentException("Logo must be 300 KB or smaller");
+        byte[] data;
+        try {
+            data = file.getBytes();
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Could not read the file");
+        }
+        String type = detectType(data);
+        if (type == null || type.equals("image/x-icon")) throw new IllegalArgumentException("Use a PNG, JPG or WEBP image");
+        Branding b = find();
+        b.setSiteLogoData(data);
+        b.setSiteLogoType(type);
+        b.setUpdatedAt(LocalDateTime.now());
+        return BrandingResponse.from(b);
+    }
+
+    @Transactional
+    public BrandingResponse clearSiteLogo() {
+        Branding b = find();
+        b.setSiteLogoData(null);
+        b.setSiteLogoType(null);
+        b.setUpdatedAt(LocalDateTime.now());
+        return BrandingResponse.from(b);
+    }
+
     @Transactional
     public BrandingResponse setLogoSize(int heightMm, int widthMm) {
         if (heightMm < 8 || heightMm > 50) throw new IllegalArgumentException("Logo height must be between 8 and 50 mm");

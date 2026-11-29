@@ -76,6 +76,9 @@ public class Product implements TenantOwned {
     @Column(nullable = false)
     private boolean active = true;
 
+    @Column(name = "show_on_website", nullable = false)
+    private boolean showOnWebsite = true;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt = LocalDateTime.now();
 

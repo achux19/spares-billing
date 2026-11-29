@@ -24,6 +24,10 @@ spring:
   jackson:
     deserialization:
       fail-on-unknown-properties: true
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
 app:
   jwt:
     secret: ${JWT_SECRET:dev-only-secret-key-change-in-production-min-32-bytes}
@@ -38,3 +42,7 @@ app:
     password: ${SUPER_ADMIN_PASSWORD:}
   billing:
     staff-max-discount-percent: 10
+  public-site:
+    base-domain: ${PUBLIC_BASE_DOMAIN:achux.in}
+    allow-shop-header: ${PUBLIC_ALLOW_SHOP_HEADER:false}
+    rate-limit-per-minute: 120

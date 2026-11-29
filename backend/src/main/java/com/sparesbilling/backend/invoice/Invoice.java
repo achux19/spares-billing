@@ -38,6 +38,12 @@ public class Invoice implements TenantOwned {
     @Column(name = "customer_id")
     private Long customerId;                       // null = walk-in
 
+    @Column(name = "walk_in_name", length = 100)
+    private String walkInName;                     // optional, only for walk-in bills
+
+    @Column(name = "walk_in_phone", length = 20)
+    private String walkInPhone;
+
     @Column(name = "place_of_supply_state", length = 2)
     private String placeOfSupplyState;
 

@@ -7,11 +7,18 @@ export interface Line {
   qty: string
   discount: string      // rupees off this line, GST included (what the server receives)
   discountPct?: string  // optional: if set, discount is recalculated from it when the quantity changes
+  priceId?: number | null // an older price chosen for this line (one of the part's last 3); empty = the current price
+  price?: number | null   // that older price's selling price (GST inclusive)
 }
+
+/** The price this line is sold at: the chosen older price, otherwise the part's current selling price. */
+export const unitPriceOf = (l: Line): number => l.price ?? l.product.sellingPrice
 export type PayMode = 'FULL' | 'CREDIT' | 'PART'
 
 export interface Draft {
   customer: Customer | null
+  walkInName?: string   // optional, only used when no customer is chosen
+  walkInPhone?: string
   lines: Line[]
   payMode: PayMode
   partAmount: string

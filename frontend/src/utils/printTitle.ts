@@ -14,15 +14,38 @@ export function pdfName(docNo: string, date: string, name?: string | null): stri
   return [clean(docNo), date, shortName(name)].filter(Boolean).join('_')
 }
 
-/** Prints with the given page title, then puts the old title back. */
-export function printAs(title: string): void {
-  const old = document.title
-  const restore = () => {
-    document.title = old
-    window.removeEventListener('afterprint', restore)
-  }
-  document.title = title
-  window.addEventListener('afterprint', restore)
-  window.print()
-  setTimeout(restore, 60000) // safety net if the browser never fires afterprint
+/** Wait (max 3 s) until the pictures inside the printable area (logo) are decoded, so they are not missing on paper. */
+async function imagesReady(): Promise<void> {
+  const imgs = Array.from(document.querySelectorAll<HTMLImageElement>('#print-root img'))
+  if (imgs.length === 0) return
+  await Promise.race([
+    Promise.all(imgs.map((i) => (i.decode ? i.decode().catch(() => undefined) : Promise.resolve()))),
+    new Promise((r) => setTimeout(r, 3000)),
+  ])
+}
+
+/**
+ * Prints with the given page title, then puts the old title back.
+ * IMPORTANT: on a laptop window.print() waits until the print window closes, but on a phone it returns at once
+ * and the preview is drawn a moment later from the page. So the printable content must stay on the page until the
+ * returned promise resolves (after the browser says it has finished printing, or after 2 minutes at the latest).
+ */
+export function printAs(title: string): Promise<void> {
+  return new Promise<void>((resolve) => {
+    const old = document.title
+    let done = false
+    const finish = () => {
+      if (done) return
+      done = true
+      document.title = old
+      window.removeEventListener('afterprint', finish)
+      resolve()
+    }
+    void imagesReady().then(() => {
+      document.title = title
+      window.addEventListener('afterprint', finish)
+      window.print()
+      setTimeout(finish, 120000) // safety net if the browser never fires afterprint
+    })
+  })
 }

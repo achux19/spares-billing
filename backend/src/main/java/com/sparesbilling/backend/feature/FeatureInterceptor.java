@@ -22,6 +22,7 @@ public class FeatureInterceptor implements HandlerInterceptor {
 
     private static final List<Rule> RULES = List.of(
             new Rule(Pattern.compile("^/api/(purchases|suppliers|enquiries)(/.*)?$"), Feature.PURCHASES),
+            new Rule(Pattern.compile("^/api/(website-settings|product-images|website-enquiries|website-documents)(/.*)?$"), Feature.WEBSITE),
             new Rule(Pattern.compile("^/api/quotations(/.*)?$"), Feature.QUOTATIONS),
             new Rule(Pattern.compile("^/api/credit-notes(/.*)?$"), Feature.CREDIT_NOTES),
             new Rule(Pattern.compile("^/api/invoices/[^/]+/eway(/.*)?$"), Feature.EWAY),

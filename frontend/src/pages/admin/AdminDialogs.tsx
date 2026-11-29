@@ -5,6 +5,8 @@ import {
   Stack, Table, TableBody, TableCell, TableHead, TableRow, TextField, Typography,
 } from '@mui/material'
 import { api, errorMessage } from '../../api/client'
+import type { WebsiteSettings } from '../../api/types'
+import WebsiteForm from '../settings/WebsiteForm'
 import { when, type AdminShop, type AdminShopUser, type FeatureInfo } from './adminTypes'
 
 const refreshKeys = ['admin-shops']
@@ -230,6 +232,32 @@ export function ShopUsersDialog({ shop, onClose }: { shop: AdminShop; onClose: (
               <Button onClick={() => { setTarget(null); setPw('') }}>Cancel</Button>
             </Stack>
           </Box>
+        )}
+      </DialogContent>
+      <DialogActions><Button onClick={onClose}>Close</Button></DialogActions>
+    </Dialog>
+  )
+}
+
+
+// ---------------------------------------------------------------- website (Super Admin override)
+
+export function WebsiteDialog({ shop, onClose }: { shop: AdminShop; onClose: () => void }) {
+  const q = useQuery({
+    queryKey: ['admin-website', shop.id],
+    queryFn: async () => (await api.get<WebsiteSettings>(`/admin/shops/${shop.id}/website`)).data,
+  })
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth="md">
+      <DialogTitle>Website - {shop.name}</DialogTitle>
+      <DialogContent sx={{ pt: 2 }}>
+        <Alert severity="info" sx={{ mb: 2 }}>
+          The site shows only if the “Customer website” module is on for this shop AND “Website is live” is switched on here.
+        </Alert>
+        {q.error && <Alert severity="error">{errorMessage(q.error)}</Alert>}
+        {q.data && (
+          <WebsiteForm initial={q.data}
+            onSave={async (b) => (await api.put<WebsiteSettings>(`/admin/shops/${shop.id}/website`, b)).data} />
         )}
       </DialogContent>
       <DialogActions><Button onClick={onClose}>Close</Button></DialogActions>

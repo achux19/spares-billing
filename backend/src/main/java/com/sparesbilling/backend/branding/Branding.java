@@ -39,6 +39,12 @@ public class Branding implements TenantOwned {
     @Column(name = "logo_type", length = 50)
     private String logoType;
 
+    @Column(name = "site_logo_data", columnDefinition = "bytea")
+    private byte[] siteLogoData;
+
+    @Column(name = "site_logo_type", length = 50)
+    private String siteLogoType;
+
     @Column(name = "logo_height_mm", nullable = false)
     private int logoHeightMm = 18;
 

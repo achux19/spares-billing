@@ -41,6 +41,12 @@ public class ProductController {
         return productService.checkPart(partNumber, brandId, excludeId);
     }
 
+    /** The current price and up to two older ones (used by the billing screen). */
+    @GetMapping("/{id}/prices")
+    public List<ProductPriceService.Point> prices(@PathVariable Long id) {
+        return productService.prices(id);
+    }
+
     @GetMapping("/{id}")
     public ProductResponse get(@PathVariable Long id) {
         return productService.get(id);

@@ -37,6 +37,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 @EnabledIfEnvironmentVariable(named = "TEST_DB_URL", matches = ".*_test.*")
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.DEFINED_PORT, properties = {
         "server.port=18089",
+        "app.public-site.enquiries-per-hour=50",
         "spring.datasource.url=${TEST_DB_URL}",
         "spring.datasource.username=${TEST_DB_USER:spares}",
         "spring.datasource.password=${TEST_DB_PASSWORD:spares_dev_pass}",
@@ -44,7 +45,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
         "app.initial-owner.username=owner1",
         "app.initial-owner.password=Passw0rd!1",
         "app.super-admin.username=super",
-        "app.super-admin.password=SuperPass1"
+        "app.super-admin.password=SuperPass1",
+        "app.public-site.allow-shop-header=true"
 })
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class TenantIsolationTest {
@@ -89,6 +91,26 @@ class TenantIsolationTest {
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
+    }
+
+    /** A call with one extra header (the public website picks the shop from X-Shop-Code in tests). */
+    static Resp callWith(String method, String path, String token, String json, String header, String value) {
+        try {
+            HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(BASE + path))
+                    .header("Content-Type", "application/json");
+            if (token != null) b.header("Authorization", "Bearer " + token);
+            if (header != null) b.header(header, value);
+            b.method(method, json == null ? HttpRequest.BodyPublishers.noBody()
+                    : HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8));
+            HttpResponse<String> r = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
+            return new Resp(r.statusCode(), r.body());
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    static Resp pub(String path, String shopCode) {
+        return callWith("GET", path, null, null, shopCode == null ? null : "X-Shop-Code", shopCode);
     }
 
     static String str(String body, String key) {
@@ -271,14 +293,14 @@ class TenantIsolationTest {
 
         // the same username may exist in two shops
         expect(201, call("POST", "/api/users", owner2Tok,
-                "{\"username\":\"owner1\",\"password\":\"Passw0rd!3\",\"fullName\":\"Same Name\",\"role\":\"STAFF\"}"),
+                        "{\"username\":\"owner1\",\"password\":\"Passw0rd!3\",\"fullName\":\"Same Name\",\"role\":\"STAFF\"}"),
                 "same username in shop2");
         login("shop2", "owner1", "Passw0rd!3");
         login("main", "owner1", "Passw0rd!1");          // shop1's owner1 is unchanged
 
         // a shop owner can never create a platform admin
         refused(call("POST", "/api/users", owner2Tok,
-                "{\"username\":\"evil\",\"password\":\"Passw0rd!4\",\"fullName\":\"Evil\",\"role\":\"SUPER_ADMIN\"}"),
+                        "{\"username\":\"evil\",\"password\":\"Passw0rd!4\",\"fullName\":\"Evil\",\"role\":\"SUPER_ADMIN\"}"),
                 "owner creating SUPER_ADMIN");
     }
 
@@ -424,7 +446,7 @@ class TenantIsolationTest {
         // litre product, 3-decimal list price
         Resp r = call("POST", "/api/products", owner1Tok,
                 "{\"partNumber\":\"OIL-5W30\",\"name\":\"Engine oil 1L\",\"gstRate\":18,\"mrp\":500,"
-                        + "\"purchasePrice\":300,\"sellingPrice\":450,\"listPrice\":123.456,\"unit\":\"LTR\",\"openingStock\":50}");
+                        + "\"purchasePrice\":300,\"sellingPrice\":450,\"listPrice\":123.456,\"unit\":\"LTR\"}");
         expect(201, r, "litre product");
         assertEquals("LTR", str(r.body(), "unit"));
         assertEquals(0, money(r.body(), "listPrice").compareTo(new BigDecimal("123.456")), r.body());
@@ -457,4 +479,404 @@ class TenantIsolationTest {
         assertTrue(call("GET", "/api/products/check-part?partNumber=ISO-1", owner2Tok, null)
                 .body().contains("\"duplicate\":false"), "other shop's part must not count");
     }
+
+    // ------------------------------------------------------------------ 1.3.0 customer website
+
+    @Test @Order(15)
+    void publicWebsiteIsPerShopAndShowsOnlySafeFields() {
+        String all6 = "\"PURCHASES\",\"QUOTATIONS\",\"CREDIT_NOTES\",\"EWAY\",\"REPORTS\"";
+
+        // module off -> the site does not exist, even though the shop is real
+        expect(404, pub("/api/public/site", "shop2"), "site before the module is on");
+        expect(404, pub("/api/public/site", "nosuchshop"), "unknown shop");
+        expect(404, pub("/api/public/site", null), "no shop in the address");
+        refused(call("PUT", "/api/website-settings", owner2Tok,
+                "{\"enabled\":true,\"showPrice\":true,\"theme\":\"YELLOW\"}"), "settings need the module");
+
+        // Super Admin turns the module on for shop2 only
+        expect(200, call("PUT", "/api/admin/shops/" + shop2Id + "/features", superTok,
+                "{\"features\":[" + all6 + ",\"WEBSITE\"]}"), "enable website for shop2");
+        expect(404, pub("/api/public/site", "shop2"), "module on but owner has not enabled it yet");
+
+        // owner configures it
+        refused(call("PUT", "/api/website-settings", owner2Tok,
+                "{\"enabled\":true,\"showPrice\":true,\"whatsapp\":\"abc\"}"), "bad whatsapp number");
+        expect(200, call("PUT", "/api/website-settings", owner2Tok,
+                "{\"enabled\":true,\"showPrice\":true,\"whatsapp\":\"919876543210\",\"phone\":\"9876543210\","
+                        + "\"theme\":\"WHITE_YELLOW\",\"tagline\":\"Genuine JCB parts\"}"), "owner saves settings");
+        // a shop without the module cannot touch settings
+        refused(call("PUT", "/api/website-settings", owner1Tok,
+                "{\"enabled\":true,\"showPrice\":true}"), "shop1 has no website module");
+
+        // a hidden part and a visible one in shop2
+        Resp hidden = call("POST", "/api/products", owner2Tok,
+                "{\"partNumber\":\"HID-2\",\"name\":\"Hidden part\",\"gstRate\":18,\"mrp\":50,"
+                        + "\"purchasePrice\":20,\"sellingPrice\":40,\"openingStock\":5,\"showOnWebsite\":false}");
+        expect(201, hidden, "hidden product");
+        assertTrue(hidden.body().contains("\"showOnWebsite\":false"), hidden.body());
+        long hiddenId = num(hidden.body(), "id");
+
+        Resp site = pub("/api/public/site", "shop2");
+        expect(200, site, "public site");
+        assertTrue(site.body().contains("Second Shop"), site.body());
+        assertTrue(site.body().contains("919876543210"), site.body());
+
+        Resp list = pub("/api/public/products", "shop2");
+        expect(200, list, "public products");
+        String body = list.body();
+        assertTrue(body.contains("ISO-2"), "visible part listed: " + body);
+        assertFalse(body.contains("HID-2"), "hidden part must not be listed: " + body);
+        assertFalse(body.contains("ISO-1") || body.contains("Shop one oil"), "another shop's part leaked: " + body);
+        assertTrue(body.contains("\"inStock\":true"), body);
+        assertFalse(body.contains("\"price\":null"), "price should show: " + body);
+        for (String secret : new String[]{"purchasePrice", "listPrice", "costPrice", "rackLocation", "stockQty",
+                "minStock", "supplier", "mrp", "shopId", "shop_id", "openingStock"}) {
+            assertFalse(body.contains(secret), "private field '" + secret + "' leaked: " + body);
+        }
+
+        // single part: own visible part yes; hidden part and other shop's part no
+        expect(200, pub("/api/public/products/" + p2, "shop2"), "own visible part");
+        expect(404, pub("/api/public/products/" + hiddenId, "shop2"), "hidden part by id");
+        expect(404, pub("/api/public/products/" + p1, "shop2"), "other shop's part by id");
+
+        // search and filters
+        assertTrue(pub("/api/public/products?q=iso-2", "shop2").body().contains("ISO-2"), "search");
+        assertFalse(pub("/api/public/products?q=zzzznothing", "shop2").body().contains("ISO-2"), "search miss");
+        expect(200, pub("/api/public/categories", "shop2"), "categories");
+        expect(200, pub("/api/public/brands", "shop2"), "brands");
+
+        // "ask for price": the price disappears
+        expect(200, call("PUT", "/api/website-settings", owner2Tok,
+                "{\"enabled\":true,\"showPrice\":false,\"theme\":\"BLACK_YELLOW\"}"), "hide prices");
+        assertTrue(pub("/api/public/products", "shop2").body().contains("\"price\":null"), "price hidden");
+        assertTrue(pub("/api/public/site", "shop2").body().contains("\"showPrice\":false"), "showPrice flag");
+
+        // a logged-in user of ANOTHER shop cannot steer the public site to their own data
+        Resp spoof = callWith("GET", "/api/public/products", owner1Tok, null, "X-Shop-Code", "shop2");
+        expect(200, spoof, "token of shop1 on shop2's public site");
+        assertFalse(spoof.body().contains("ISO-1") || spoof.body().contains("Shop one oil"), "shop1 data via spoof: " + spoof.body());
+
+        // read-only, and the public door opens nothing else
+        expect(405, callWith("POST", "/api/public/products", null, "{}", "X-Shop-Code", "shop2"), "no writes");
+        expect(405, callWith("DELETE", "/api/public/products/" + p2, null, null, "X-Shop-Code", "shop2"), "no deletes");
+        expect(401, callWith("GET", "/api/products", null, null, "X-Shop-Code", "shop2"), "private API stays private");
+
+        // owner switches the whole site off -> gone
+        expect(200, call("PUT", "/api/website-settings", owner2Tok,
+                "{\"enabled\":false,\"showPrice\":false}"), "site off");
+        expect(404, pub("/api/public/site", "shop2"), "site off by owner");
+        expect(404, pub("/api/public/products", "shop2"), "products off by owner");
+    }
+
+    @Test @Order(16)
+    void superAdminCanOverrideWebsiteSettings() {
+        // the owner is not allowed to use the admin door
+        refused(call("GET", "/api/admin/shops/" + shop2Id + "/website", owner2Tok, null), "owner on admin API");
+
+        Resp before = call("GET", "/api/admin/shops/" + shop2Id + "/website", superTok, null);
+        expect(200, before, "admin reads settings");
+        assertTrue(before.body().contains("shop2.achux.in") || before.body().contains("\"siteUrl\":\"https://shop2."), before.body());
+
+        refused(call("PUT", "/api/admin/shops/" + shop2Id + "/website", superTok,
+                "{\"enabled\":true,\"showPrice\":true,\"theme\":\"PURPLE\"}"), "unknown theme");
+        refused(call("PUT", "/api/admin/shops/" + shop2Id + "/website", superTok,
+                "{\"enabled\":true,\"showPrice\":true,\"accentColor\":\"red\"}"), "bad colour");
+
+        // the owner had switched the site off; Super Admin switches it back on and picks a theme
+        Resp saved = call("PUT", "/api/admin/shops/" + shop2Id + "/website", superTok,
+                "{\"enabled\":true,\"showPrice\":true,\"theme\":\"YELLOW\",\"accentColor\":\"#F5B700\","
+                        + "\"whatsapp\":\"919876543210\",\"tagline\":\"Set by admin\"}");
+        expect(200, saved, "admin saves settings");
+        assertTrue(saved.body().contains("\"theme\":\"YELLOW\"") && saved.body().contains("Set by admin"), saved.body());
+
+        Resp site = pub("/api/public/site", "shop2");
+        expect(200, site, "site is on again");
+        assertTrue(site.body().contains("\"theme\":\"YELLOW\"") && site.body().contains("#F5B700"), site.body());
+
+        // the owner sees the same values, and they cannot reach another shop's settings
+        Resp own = call("GET", "/api/website-settings", owner2Tok, null);
+        expect(200, own, "owner reads settings");
+        assertTrue(own.body().contains("Set by admin"), own.body());
+        assertFalse(call("GET", "/api/website-settings", owner1Tok, null).body().contains("Set by admin"), "shop1 sees shop2 settings");
+
+        // no logo uploaded for shop2 -> 404, not another shop's logo
+        expect(404, pub("/api/public/logo", "shop2"), "no logo");
+    }
+
+    // ------------------------------------------------------------------ photos
+
+    static Resp upload(String path, String token, String fileName, byte[] bytes) {
+        try {
+            String boundary = "----b" + System.nanoTime();
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            bos.write(("--" + boundary + "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"" + fileName
+                    + "\"\r\nContent-Type: application/octet-stream\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+            bos.write(bytes);
+            bos.write(("\r\n--" + boundary + "--\r\n").getBytes(StandardCharsets.UTF_8));
+            HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(BASE + path))
+                    .header("Content-Type", "multipart/form-data; boundary=" + boundary)
+                    .POST(HttpRequest.BodyPublishers.ofByteArray(bos.toByteArray()));
+            if (token != null) b.header("Authorization", "Bearer " + token);
+            HttpResponse<String> r = HTTP.send(b.build(), HttpResponse.BodyHandlers.ofString());
+            return new Resp(r.statusCode(), r.body());
+        } catch (Exception e) {
+            throw new IllegalStateException(e);
+        }
+    }
+
+    static HttpResponse<byte[]> pubBytes(String path, String shopCode) throws Exception {
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(BASE + path));
+        if (shopCode != null) b.header("X-Shop-Code", shopCode);
+        return HTTP.send(b.GET().build(), HttpResponse.BodyHandlers.ofByteArray());
+    }
+
+    static byte[] samplePng(int w, int h) throws Exception {
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(w, h, java.awt.image.BufferedImage.TYPE_INT_ARGB);
+        java.util.Random rnd = new java.util.Random(7);
+        for (int y = 0; y < h; y += 8) for (int x = 0; x < w; x += 8) {
+            int c = 0xFF000000 | rnd.nextInt(0xFFFFFF);
+            for (int dy = 0; dy < 8 && y + dy < h; dy++) for (int dx = 0; dx < 8 && x + dx < w; dx++) img.setRGB(x + dx, y + dy, c);
+        }
+        java.io.ByteArrayOutputStream o = new java.io.ByteArrayOutputStream();
+        javax.imageio.ImageIO.write(img, "png", o);
+        return o.toByteArray();
+    }
+
+    @Test @Order(17)
+    void partPhotosAreCompressedAndPerShop() throws Exception {
+        byte[] big = samplePng(3000, 2000);
+
+        // a shop without the module cannot upload
+        refused(upload("/api/product-images?productId=" + p1, owner1Tok, "a.png", big), "shop1 has no website module");
+        // nobody can attach a photo to another shop's part
+        assertTrue(upload("/api/product-images?productId=" + p1, owner2Tok, "a.png", big).status() >= 400, "other shop's part");
+        // not a picture
+        expect(400, upload("/api/product-images?productId=" + p2, owner2Tok, "a.png", "not an image".getBytes()), "text is not a photo");
+
+        Resp ok = upload("/api/product-images?productId=" + p2, owner2Tok, "a.png", big);
+        expect(201, ok, "upload photo");
+        Resp info = call("GET", "/api/product-images?productId=" + p2, owner2Tok, null);
+        expect(200, info, "list photos");
+        long imgId = num(info.body(), "id");
+        assertTrue(info.body().contains("\"main\":true"), info.body());
+
+        // public site shows it, compressed: JPEG, max 1200 px, far smaller than the original
+        Resp listed = pub("/api/public/products", "shop2");
+        assertTrue(listed.body().contains("\"imageIds\":[" + imgId), "listed with photo: " + listed.body());
+        HttpResponse<byte[]> full = pubBytes("/api/public/images/" + imgId, "shop2");
+        assertEquals(200, full.statusCode());
+        byte[] f = full.body();
+        assertTrue((f[0] & 0xFF) == 0xFF && (f[1] & 0xFF) == 0xD8, "stored as JPEG");
+        java.awt.image.BufferedImage fi = javax.imageio.ImageIO.read(new java.io.ByteArrayInputStream(f));
+        assertTrue(Math.max(fi.getWidth(), fi.getHeight()) <= 1200, "resized: " + fi.getWidth() + "x" + fi.getHeight());
+        assertTrue(f.length < big.length / 2, "compressed: " + f.length + " vs " + big.length);
+        HttpResponse<byte[]> thumb = pubBytes("/api/public/images/" + imgId + "?size=thumb", "shop2");
+        assertEquals(200, thumb.statusCode());
+        assertTrue(thumb.body().length < f.length, "thumbnail is smaller");
+
+        // another shop's address cannot fetch it
+        assertEquals(404, pubBytes("/api/public/images/" + imgId, "shop1").statusCode());
+
+        // main photo and the per-part limit (default 5)
+        for (int i = 0; i < 4; i++) expect(201, upload("/api/product-images?productId=" + p2, owner2Tok, "b" + i + ".png", samplePng(400, 300)), "photo " + (i + 2));
+        expect(400, upload("/api/product-images?productId=" + p2, owner2Tok, "c.png", samplePng(400, 300)), "sixth photo refused");
+
+        // by part number (bulk): known and unknown numbers
+        expect(404, upload("/api/product-images/by-part?partNumber=NOPE-999", owner2Tok, "x.png", samplePng(100, 100)), "unknown part number");
+
+        // hiding the part hides its photos from the public
+        long hid = num(call("GET", "/api/products?q=HID-2", owner2Tok, null).body(), "id");
+        expect(201, upload("/api/product-images?productId=" + hid, owner2Tok, "h.png", samplePng(300, 300)), "photo on hidden part");
+        long hidImg = num(call("GET", "/api/product-images?productId=" + hid, owner2Tok, null).body(), "id");
+        assertEquals(404, pubBytes("/api/public/images/" + hidImg, "shop2").statusCode());
+
+        // delete
+        assertTrue(call("DELETE", "/api/product-images/" + imgId, owner2Tok, null).status() < 300, "delete photo");
+        assertEquals(404, pubBytes("/api/public/images/" + imgId, "shop2").statusCode());
+    }
+
+    @Test @Order(18)
+    void websitePagesEnquiriesAndDocuments() throws Exception {
+        String bodyOk = "{\"name\":\"Ravi\",\"phone\":\"9876543210\",\"partNumber\":\"ISO-2\",\"quantity\":\"2\","
+                + "\"message\":\"Need price for this part\"}";
+
+        // a shop without the module has no website, so no contact form either
+        expect(404, callWith("POST", "/api/public/enquiries", null, bodyOk, "X-Shop-Code", "shop1"), "shop1 has no website");
+
+        expect(201, callWith("POST", "/api/public/enquiries", null, bodyOk, "X-Shop-Code", "shop2"), "customer sends enquiry");
+        expect(400, callWith("POST", "/api/public/enquiries", null,
+                "{\"name\":\"X\",\"phone\":\"abc\",\"message\":\"hi\"}", "X-Shop-Code", "shop2"), "bad phone");
+        expect(400, callWith("POST", "/api/public/enquiries", null,
+                "{\"name\":\"\",\"phone\":\"9876543210\",\"message\":\"hi\"}", "X-Shop-Code", "shop2"), "name required");
+        // bot trap: accepted silently, nothing stored
+        expect(201, callWith("POST", "/api/public/enquiries", null,
+                "{\"name\":\"Bot\",\"phone\":\"9876543210\",\"message\":\"spam\",\"website\":\"http://spam\"}",
+                "X-Shop-Code", "shop2"), "bot trap");
+        // still no other writes through the public door
+        expect(405, callWith("PUT", "/api/public/enquiries", null, bodyOk, "X-Shop-Code", "shop2"), "only POST");
+        expect(405, callWith("POST", "/api/public/documents", null, "{}", "X-Shop-Code", "shop2"), "no document upload from public");
+
+        // the owner sees it; other shops do not
+        Resp inbox = call("GET", "/api/website-enquiries", owner2Tok, null);
+        expect(200, inbox, "owner inbox");
+        assertTrue(inbox.body().contains("Ravi") && inbox.body().contains("ISO-2"), inbox.body());
+        assertFalse(inbox.body().contains("spam"), "bot message stored: " + inbox.body());
+        assertTrue(call("GET", "/api/website-enquiries/new-count", owner2Tok, null).body().contains("\"count\":1"), "new count");
+        refused(call("GET", "/api/website-enquiries", owner1Tok, null), "shop1 has no website module");
+        expect(401, call("GET", "/api/website-enquiries", null, null), "login needed");
+        long eid = num(inbox.body(), "id");
+        assertTrue(call("PUT", "/api/website-enquiries/" + eid + "/done", owner2Tok, null).status() < 300, "mark done");
+        assertTrue(call("GET", "/api/website-enquiries/new-count", owner2Tok, null).body().contains("\"count\":0"), "count after done");
+
+        // extra settings show on the public site
+        expect(200, call("PUT", "/api/website-settings", owner2Tok,
+                        "{\"enabled\":true,\"showPrice\":true,\"theme\":\"BLACK_YELLOW\",\"email\":\"shop@example.com\","
+                                + "\"mapUrl\":\"https://maps.google.com/?q=shop\",\"serviceText\":\"Send a photo\",\"notice\":\"Independent dealer\"}"),
+                "save extra settings");
+        refused(call("PUT", "/api/website-settings", owner2Tok,
+                "{\"enabled\":true,\"showPrice\":true,\"mapUrl\":\"javascript:alert(1)\"}"), "map link must be https");
+        Resp site = pub("/api/public/site", "shop2");
+        assertTrue(site.body().contains("shop@example.com") && site.body().contains("Independent dealer"), site.body());
+
+        // documents: PDF only, per shop
+        expect(400, upload("/api/website-documents?title=Fake", owner2Tok, "a.pdf", "not a pdf".getBytes()), "text is not a pdf");
+        byte[] pdf = "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF".getBytes();
+        expect(201, upload("/api/website-documents?title=Price%20list", owner2Tok, "a.pdf", pdf), "upload pdf");
+        refused(upload("/api/website-documents?title=Nope", owner1Tok, "a.pdf", pdf), "shop1 has no module");
+        Resp docs = pub("/api/public/documents", "shop2");
+        expect(200, docs, "public documents");
+        assertTrue(docs.body().contains("Price list"), docs.body());
+        long did = num(docs.body(), "id");
+        HttpResponse<byte[]> got = pubBytes("/api/public/documents/" + did, "shop2");
+        assertEquals(200, got.statusCode());
+        assertTrue(got.headers().firstValue("Content-Type").orElse("").contains("pdf"), "served as pdf");
+        assertEquals(404, pubBytes("/api/public/documents/" + did, "shop1").statusCode());
+        assertTrue(call("DELETE", "/api/website-documents/" + did, owner2Tok, null).status() < 300, "delete document");
+        assertFalse(pub("/api/public/documents", "shop2").body().contains("Price list"), "deleted document still listed");
+
+        // newest-first listing for the home page
+        expect(200, pub("/api/public/products?sort=new&size=8", "shop2"), "latest parts");
+    }
+
+    @Test @Order(19)
+    void seoFilesAndCertificateCheck() throws Exception {
+        Resp map = pub("/api/public/sitemap.xml", "shop2");
+        expect(200, map, "sitemap");
+        assertTrue(map.body().contains("https://shop2.") && map.body().contains("/part/" + p2), map.body());
+        assertFalse(map.body().contains("/part/" + p1), "other shop's part in sitemap: " + map.body());
+        long hidden = num(call("GET", "/api/products?q=HID-2", owner2Tok, null).body(), "id");
+        assertFalse(map.body().contains("/part/" + hidden + "<"), "hidden part in sitemap");
+        expect(404, pub("/api/public/sitemap.xml", "shop1"), "no sitemap without the website");
+
+        Resp robots = pub("/api/public/robots.txt", "shop2");
+        expect(200, robots, "robots");
+        assertTrue(robots.body().contains("Sitemap: https://shop2."), robots.body());
+
+        // certificate check needs no shop in the address; yes only for a live site
+        expect(200, callWith("GET", "/api/public/tls-check?domain=shop2.achux.in", null, null, null, null), "live site gets a certificate");
+        expect(404, callWith("GET", "/api/public/tls-check?domain=shop1.achux.in", null, null, null, null), "no website module");
+        expect(404, callWith("GET", "/api/public/tls-check?domain=nosuchshop.achux.in", null, null, null, null), "unknown shop");
+        expect(404, callWith("GET", "/api/public/tls-check?domain=evil.example.com", null, null, null, null), "foreign domain");
+        expect(404, callWith("GET", "/api/public/tls-check?domain=a.b.shop2.achux.in", null, null, null, null), "nested name");
+        expect(404, callWith("GET", "/api/public/tls-check", null, null, null, null), "no domain");
+    }
+
+    @Test @Order(20)
+    void billingOffersLastThreePricesOfAPart() {
+        String base = "{\"partNumber\":\"PRC-1\",\"name\":\"Price test part\",\"gstRate\":18,\"purchasePrice\":60,";
+        Resp created = call("POST", "/api/products", owner1Tok, base + "\"mrp\":100,\"sellingPrice\":100,\"openingStock\":30}");
+        expect(201, created, "create part");
+        long pid = num(created.body(), "id");
+        String path = "/api/products/" + pid;
+
+        // a new part has one price, and a second shop cannot read it
+        Resp one = call("GET", path + "/prices", owner1Tok, null);
+        expect(200, one, "prices of new part");
+        assertEquals(1, Pattern.compile("\"current\"").matcher(one.body()).results().count(), one.body());
+        assertTrue(call("GET", path + "/prices", owner2Tok, null).status() >= 400, "other shop's prices");
+
+        // two price changes: current + the two older ones, newest first
+        expect(200, call("PUT", path, owner1Tok, base + "\"mrp\":110,\"sellingPrice\":110}"), "price to 110");
+        expect(200, call("PUT", path, owner1Tok, base + "\"mrp\":120,\"sellingPrice\":120}"), "price to 120");
+        // saving again with the same price adds nothing
+        expect(200, call("PUT", path, owner1Tok, base + "\"mrp\":120,\"sellingPrice\":120}"), "same price again");
+        Resp three = call("GET", path + "/prices", owner1Tok, null);
+        java.util.List<String> sells = Pattern.compile("\"sellingPrice\":([0-9.]+)").matcher(three.body())
+                .results().map(m -> m.group(1)).toList();
+        assertEquals(java.util.List.of(120, 110, 100), sells.stream().map(x -> new BigDecimal(x).intValue()).toList(), three.body());
+
+        // changing only the selling price (same MRP) adds no entry; the current price just takes the new selling price
+        expect(200, call("PUT", path, owner1Tok, base + "\"mrp\":120,\"sellingPrice\":115}"), "selling price only");
+        Resp same = call("GET", path + "/prices", owner1Tok, null);
+        assertEquals(2, Pattern.compile("\"id\":(\\d+)").matcher(same.body()).results().count(), same.body());
+        assertTrue(same.body().contains("\"sellingPrice\":115"), same.body());
+        // saving an edit that does not touch the prices adds nothing either
+        expect(200, call("PUT", path, owner1Tok, base.replace("Price test part", "Price test part 2") + "\"mrp\":120,\"sellingPrice\":115}"), "rename only");
+        assertEquals(2, Pattern.compile("\"id\":(\\d+)").matcher(call("GET", path + "/prices", owner1Tok, null).body()).results().count());
+
+        // a fourth price pushes the oldest out
+        expect(200, call("PUT", path, owner1Tok, base + "\"mrp\":130,\"sellingPrice\":130}"), "price to 130");
+        Resp now = call("GET", path + "/prices", owner1Tok, null);
+        assertFalse(now.body().contains("\"sellingPrice\":100"), "oldest price still offered: " + now.body());
+        java.util.List<Long> ids = Pattern.compile("\"id\":(\\d+)").matcher(now.body()).results()
+                .map(m -> Long.parseLong(m.group(1))).toList();
+        assertEquals(2, ids.size(), now.body());          // the two older prices (current has no id)
+        long id120 = ids.get(0), id110 = ids.get(1);
+
+        // bill at the current price, then at an older price chosen from the list
+        Resp cur = call("POST", "/api/invoices", owner1Tok, "{\"items\":[{\"productId\":" + pid + ",\"quantity\":1}]}");
+        expect(201, cur, "bill at current price");
+        assertTrue(cur.body().contains("\"unitPrice\":130"), cur.body());
+        Resp old = call("POST", "/api/invoices", owner1Tok,
+                "{\"items\":[{\"productId\":" + pid + ",\"quantity\":2,\"priceId\":" + id110 + "}]}");
+        expect(201, old, "bill at the older price");
+        assertTrue(old.body().contains("\"unitPrice\":110"), old.body());
+        assertTrue(old.body().contains("\"grandTotal\":220"), old.body());
+
+        // a price id that is not one of this part's offered prices is refused, also another part's / shop's
+        refused(call("POST", "/api/invoices", owner1Tok,
+                "{\"items\":[{\"productId\":" + pid + ",\"quantity\":1,\"priceId\":999999}]}"), "unknown price id");
+        refused(call("POST", "/api/invoices", owner1Tok,
+                "{\"items\":[{\"productId\":" + p1 + ",\"quantity\":1,\"priceId\":" + id120 + "}]}"), "price of another part");
+        refused(call("POST", "/api/invoices", owner2Tok,
+                "{\"items\":[{\"productId\":" + p2 + ",\"quantity\":1,\"priceId\":" + id120 + "}]}"), "price of another shop");
+    }
+
+    @Test @Order(21)
+    void bulkPhotoNamesWebsiteFaviconAndSeparateLogo() throws Exception {
+        // part numbers with "/" arrive from file names as 320:04134 (Mac) or 320-04134
+        expect(201, call("POST", "/api/products", owner2Tok,
+                "{\"partNumber\":\"320/04134\",\"name\":\"Slash part\",\"gstRate\":18,\"mrp\":50,"
+                        + "\"purchasePrice\":20,\"sellingPrice\":40,\"openingStock\":5}"), "part with a slash");
+        byte[] pic = samplePng(300, 200);
+        expect(201, upload("/api/product-images/by-part?partNumber=320%3A04134", owner2Tok, "a.png", pic), "name with colon");
+        expect(201, upload("/api/product-images/by-part?partNumber=320-04134", owner2Tok, "b.png", pic), "name with dash");
+        expect(201, upload("/api/product-images/by-part?partNumber=320/04134", owner2Tok, "c.png", pic), "exact number");
+        expect(404, upload("/api/product-images/by-part?partNumber=320%3A99999", owner2Tok, "d.png", pic), "no such part");
+        // another shop's part cannot be matched this way
+        expect(404, upload("/api/product-images/by-part?partNumber=ISO-1", owner2Tok, "e.png", pic), "other shop's part number");
+
+        // the website uses the shop's own icon (Shop settings), nothing until one is uploaded
+        assertEquals(404, pubBytes("/api/public/favicon", "shop2").statusCode());
+        expect(200, upload("/api/branding/favicon", owner2Tok, "f.png", samplePng(32, 32)), "upload favicon");
+        HttpResponse<byte[]> fav = pubBytes("/api/public/favicon", "shop2");
+        assertEquals(200, fav.statusCode());
+        assertTrue(fav.headers().firstValue("Content-Type").orElse("").contains("png"), "favicon type");
+        assertTrue(pub("/api/public/site", "shop2").body().contains("\"hasFavicon\":true"), "site says it has an icon");
+
+        // website logo: the print logo until a separate website logo is uploaded
+        byte[] printLogo = samplePng(100, 40), siteLogo = samplePng(150, 60);
+        expect(200, upload("/api/branding/logo", owner2Tok, "p.png", printLogo), "print logo");
+        assertTrue(java.util.Arrays.equals(printLogo, pubBytes("/api/public/logo", "shop2").body()), "website shows the print logo");
+        refused(upload("/api/branding/site-logo", null, "w.png", siteLogo), "site logo needs a login");
+        expect(200, upload("/api/branding/site-logo", owner2Tok, "w.png", siteLogo), "website logo");
+        assertTrue(java.util.Arrays.equals(siteLogo, pubBytes("/api/public/logo", "shop2").body()), "website shows its own logo");
+        assertTrue(call("GET", "/api/branding", owner2Tok, null).body().contains("\"hasSiteLogo\":true"), "branding says so");
+        assertTrue(call("DELETE", "/api/branding/site-logo", owner2Tok, null).status() < 300, "remove website logo");
+        assertTrue(java.util.Arrays.equals(printLogo, pubBytes("/api/public/logo", "shop2").body()), "back to the print logo");
+        // the other shop's logo is untouched
+        assertFalse(call("GET", "/api/branding", owner1Tok, null).body().contains("\"hasSiteLogo\":true"), "shop1 got a site logo");
+    }
+
+//    static String null { return null; }
 }

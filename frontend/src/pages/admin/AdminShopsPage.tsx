@@ -8,13 +8,14 @@ import AddIcon from '@mui/icons-material/Add'
 import { api, errorMessage } from '../../api/client'
 import { fmtDate } from '../../utils/format'
 import { when, type AdminShop } from './adminTypes'
-import { CreateShopDialog, EditShopDialog, FeaturesDialog, ShopUsersDialog } from './AdminDialogs'
+import { CreateShopDialog, EditShopDialog, FeaturesDialog, ShopUsersDialog, WebsiteDialog } from './AdminDialogs'
 
 export default function AdminShopsPage() {
   const qc = useQueryClient()
   const [creating, setCreating] = useState(false)
   const [editing, setEditing] = useState<AdminShop | null>(null)
   const [features, setFeatures] = useState<AdminShop | null>(null)
+  const [website, setWebsite] = useState<AdminShop | null>(null)
   const [usersOf, setUsersOf] = useState<AdminShop | null>(null)
   const [error, setError] = useState('')
 
@@ -85,6 +86,7 @@ export default function AdminShopsPage() {
                 </TableCell>
                 <TableCell align="right" sx={{ whiteSpace: 'nowrap' }}>
                   <Button size="small" onClick={() => setFeatures(s)}>Modules</Button>
+                  <Button size="small" onClick={() => setWebsite(s)}>Website</Button>
                   <Button size="small" onClick={() => setUsersOf(s)}>Users</Button>
                   <Button size="small" onClick={() => setEditing(s)}>Edit</Button>
                   <Button size="small" color={s.status === 'ACTIVE' ? 'error' : 'success'}
@@ -105,6 +107,7 @@ export default function AdminShopsPage() {
       {creating && <CreateShopDialog onClose={() => setCreating(false)} />}
       {editing && <EditShopDialog shop={editing} onClose={() => setEditing(null)} />}
       {features && <FeaturesDialog shop={features} onClose={() => setFeatures(null)} />}
+      {website && <WebsiteDialog shop={website} onClose={() => setWebsite(null)} />}
       {usersOf && <ShopUsersDialog shop={usersOf} onClose={() => setUsersOf(null)} />}
     </>
   )
