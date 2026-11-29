@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { Alert, Box, Button, LinearProgress, Typography } from '@mui/material'
 import UploadIcon from '@mui/icons-material/UploadFile'
 import { api, errorMessage } from '../../api/client'
-import { uploadPhoto } from '../../utils/imageResize'
+import { uploadPhoto } from '../../utils/ImageResize'
 
 /** Many photos at once. The file name is the part number: ABC-123.jpg (extra photos: ABC-123__2.jpg). */
 export default function BulkPhotos() {

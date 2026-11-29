@@ -298,10 +298,10 @@ export default function BillingPage() {
           {isWalkIn && (
             <Box sx={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 1, mt: 1.5 }}>
               <TextField size="small" label="Walk-in name (optional)" value={draft.walkInName ?? ''}
-                inputProps={{ maxLength: 100 }}
+                slotProps={{ htmlInput: { maxLength: 100 } }}
                 onChange={(e) => update((d) => ({ ...d, walkInName: e.target.value }))} />
               <TextField size="small" label="Phone (optional)" value={draft.walkInPhone ?? ''}
-                inputProps={{ maxLength: 20, inputMode: 'tel' }}
+                slotProps={{ htmlInput: { maxLength: 20, inputMode: 'tel' } }}
                 onChange={(e) => update((d) => ({ ...d, walkInPhone: e.target.value }))} />
             </Box>
           )}
