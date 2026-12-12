@@ -37,7 +37,7 @@ export default function PartPhotos({ productId }: { productId: number }) {
       <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
         {(list.data ?? []).map((p) => (
           <Box key={p.id} sx={{ position: 'relative', width: 110 }}>
-            <AuthImage src={`/product-images/${p.id}/thumb`} style={{ width: 110, height: 82, objectFit: 'cover', borderRadius: 6, display: 'block' }} />
+            <AuthImage src={`/product-images/${p.id}/thumb`} style={{ width: 110, height: 82, objectFit: 'contain', background: '#fff', borderRadius: 6, display: 'block' }} />
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
               {p.main ? <Chip size="small" label="Main" color="primary" />
                 : <Tooltip title="Make main photo"><IconButton size="small" onClick={() => main.mutate(p.id)}><StarIcon fontSize="small" /></IconButton></Tooltip>}

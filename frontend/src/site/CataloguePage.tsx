@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { useOutletContext, useSearchParams } from 'react-router-dom'
-import { Alert, Box, InputAdornment, MenuItem, Pagination, TextField, Typography } from '@mui/material'
+import { Alert, Box, Chip, InputAdornment, MenuItem, Pagination, Paper, TextField, Typography } from '@mui/material'
 import SearchIcon from '@mui/icons-material/Search'
 import { publicApi } from './publicApi'
 import PartCard from './PartCard'
@@ -35,9 +35,8 @@ export default function CataloguePage() {
 
   return (
     <>
-      <Box sx={{ width: 48, height: 4, bgcolor: 'secondary.main', mb: 1.5 }} />
-      <Typography component="h1" variant="h3" sx={{ fontSize: { xs: 36, md: 48 }, mb: 3 }}>Spare parts catalogue</Typography>
-      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '2fr 1fr 1fr' }, gap: 2, mb: 3 }}>
+      <Paper variant="outlined" sx={{ p: { xs: 2, md: 2.5 }, mb: 3, borderTop: 4, borderTopColor: 'secondary.main' }}>
+      <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', md: '2fr 1fr 1fr' }, gap: 2 }}>
         <TextField placeholder="Search by part number, name, vehicle or brand" value={text}
           onChange={(e) => { setText(e.target.value); setPage(0) }}
           slotProps={{ input: { startAdornment: <InputAdornment position="start"><SearchIcon /></InputAdornment> } }} />
@@ -50,9 +49,21 @@ export default function CataloguePage() {
           {(brands.data ?? []).map((b) => <MenuItem key={b.id} value={String(b.id)}>{b.name}</MenuItem>)}
         </TextField>
       </Box>
+      {(categories.data?.length ?? 0) > 0 && (
+        <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', mt: 2 }}>
+          <Chip label="All" clickable color={categoryId === '' ? 'secondary' : 'default'} variant={categoryId === '' ? 'filled' : 'outlined'}
+            sx={{ fontWeight: 700, ...(categoryId === '' ? { color: '#111' } : {}) }} onClick={() => { setCategoryId(''); setPage(0) }} />
+          {categories.data!.map((c) => {
+            const on = categoryId === String(c.id)
+            return <Chip key={c.id} label={c.name} clickable color={on ? 'secondary' : 'default'} variant={on ? 'filled' : 'outlined'}
+              sx={{ fontWeight: 700, ...(on ? { color: '#111' } : {}) }} onClick={() => { setCategoryId(String(c.id)); setPage(0) }} />
+          })}
+        </Box>
+      )}
+      </Paper>
 
       {parts.error && <Alert severity="error" sx={{ mb: 2 }}>Could not load the parts. Please try again.</Alert>}
-      {data && <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{data.totalElements} parts</Typography>}
+      {data && <Typography variant="body2" color="text.secondary" sx={{ mb: 2, fontWeight: 600 }}>{data.totalElements} {data.totalElements === 1 ? 'part' : 'parts'} found</Typography>}
 
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(230px, 1fr))', gap: 2 }}>
         {(data?.content ?? []).map((p) => <PartCard key={p.id} part={p} site={site} />)}

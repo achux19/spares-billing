@@ -29,7 +29,7 @@ export default function PartPage() {
       {p && (
         <Paper variant="outlined" sx={{ p: { xs: 2, md: 3 }, display: 'grid', gap: 3, gridTemplateColumns: { xs: '1fr', md: '1fr 1.2fr' } }}>
           <Box>
-            <Box sx={{ aspectRatio: '4 / 3', bgcolor: 'action.hover', borderRadius: 2, overflow: 'hidden', display: 'grid', placeItems: 'center', color: 'text.disabled' }}>
+            <Box sx={{ aspectRatio: '4 / 3', bgcolor: '#fff', borderRadius: 2, overflow: 'hidden', display: 'grid', placeItems: 'center', color: 'text.disabled' }}>
               {p.imageIds.length > 0
                 ? <Box component="img" alt={p.name} src={photoUrl(p.imageIds[Math.min(pick, p.imageIds.length - 1)], 'full')}
                     sx={{ width: '100%', height: '100%', objectFit: 'contain' }} />
@@ -39,7 +39,7 @@ export default function PartPage() {
               <Box sx={{ display: 'flex', gap: 1, mt: 1, flexWrap: 'wrap' }}>
                 {p.imageIds.map((id, i) => (
                   <Box key={id} component="img" alt="" src={photoUrl(id, 'thumb')} onClick={() => setPick(i)}
-                    sx={{ width: 64, height: 48, objectFit: 'cover', borderRadius: 1, cursor: 'pointer',
+                    sx={{ width: 64, height: 48, objectFit: 'contain', bgcolor: '#fff', borderRadius: 1, cursor: 'pointer',
                       border: 2, borderColor: i === pick ? 'primary.main' : 'transparent' }} />
                 ))}
               </Box>

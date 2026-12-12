@@ -7,6 +7,8 @@ import CataloguePage from './CataloguePage'
 import ContactPage from './ContactPage'
 import DocumentsPage from './DocumentsPage'
 import HomePage from './HomePage'
+import HoseCrimpingPage from './HoseCrimpingPage'
+import WhatWeDoPage from './WhatWeDoPage'
 import PartPage from './PartPage'
 import PublicLayout from './PublicLayout'
 import { faviconUrl, publicApi } from './publicApi'
@@ -58,6 +60,8 @@ export default function PublicApp() {
             <Route index element={<HomePage />} />
             <Route path="products" element={<CataloguePage />} />
             <Route path="part/:id" element={<PartPage />} />
+            <Route path="hose-crimping" element={<HoseCrimpingPage />} />
+            <Route path="what-we-do" element={<WhatWeDoPage />} />
             <Route path="about" element={<AboutPage />} />
             <Route path="documents" element={<DocumentsPage />} />
             <Route path="contact" element={<ContactPage />} />

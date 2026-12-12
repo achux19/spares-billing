@@ -197,6 +197,43 @@ public class AdminShopService {
         return website(id);
     }
 
+    private static final java.util.regex.Pattern CONTENT_KEY = java.util.regex.Pattern.compile("^[a-zA-Z0-9]+(\\.[a-zA-Z0-9]+){0,4}$");
+
+    /** The shop's edited website wording (Super Admin view; the tenant filter does not apply, so shop_id is explicit). */
+    @Transactional(readOnly = true)
+    public java.util.Map<String, String> websiteContent(Long id) {
+        findShop(id);
+        java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
+        @SuppressWarnings("unchecked")
+        List<Object[]> rows = em.createNativeQuery("SELECT content_key, content_value FROM website_content WHERE shop_id = :id ORDER BY content_key")
+                .setParameter("id", id).getResultList();
+        for (Object[] r : rows) out.put((String) r[0], (String) r[1]);
+        return out;
+    }
+
+    /** A blank value removes the key so the site returns to the standard text. */
+    @Transactional
+    public java.util.Map<String, String> saveWebsiteContent(Long id, java.util.Map<String, String> values) {
+        findShop(id);
+        if (values == null) throw new IllegalArgumentException("Nothing to save");
+        for (java.util.Map.Entry<String, String> e : values.entrySet()) {
+            String key = e.getKey() == null ? "" : e.getKey().trim();
+            if (key.length() > 80 || !CONTENT_KEY.matcher(key).matches()) throw new IllegalArgumentException("Invalid content key: " + e.getKey());
+            String value = e.getValue() == null ? "" : e.getValue().strip();
+            if (value.length() > 4000) throw new IllegalArgumentException("Text for '" + key + "' is too long (max 4000 letters)");
+            if (value.isEmpty()) {
+                em.createNativeQuery("DELETE FROM website_content WHERE shop_id = :id AND content_key = :k")
+                        .setParameter("id", id).setParameter("k", key).executeUpdate();
+            } else {
+                em.createNativeQuery("""
+                        INSERT INTO website_content (shop_id, content_key, content_value, updated_at) VALUES (:id, :k, :v, NOW())
+                        ON CONFLICT (shop_id, content_key) DO UPDATE SET content_value = EXCLUDED.content_value, updated_at = NOW()
+                        """).setParameter("id", id).setParameter("k", key).setParameter("v", value).executeUpdate();
+            }
+        }
+        return websiteContent(id);
+    }
+
     private static String blank(String s) {
         return s == null || s.isBlank() ? null : s.trim();
     }

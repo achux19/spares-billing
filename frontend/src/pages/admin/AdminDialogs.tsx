@@ -7,6 +7,7 @@ import {
 import { api, errorMessage } from '../../api/client'
 import type { WebsiteSettings } from '../../api/types'
 import WebsiteForm from '../settings/WebsiteForm'
+import { WebsiteContentEditor } from '../website/WebsiteContentPage'
 import { when, type AdminShop, type AdminShopUser, type FeatureInfo } from './adminTypes'
 
 const refreshKeys = ['admin-shops']
@@ -241,6 +242,18 @@ export function ShopUsersDialog({ shop, onClose }: { shop: AdminShop; onClose: (
 
 
 // ---------------------------------------------------------------- website (Super Admin override)
+
+export function WebsiteContentDialog({ shop, onClose }: { shop: AdminShop; onClose: () => void }) {
+  return (
+    <Dialog open onClose={onClose} fullWidth maxWidth="lg">
+      <DialogTitle>Website content - {shop.name}</DialogTitle>
+      <DialogContent sx={{ pt: 2 }}>
+        <WebsiteContentEditor base={`/admin/shops/${shop.id}/website-content`} gallery={false} />
+      </DialogContent>
+      <DialogActions><Button onClick={onClose}>Close</Button></DialogActions>
+    </Dialog>
+  )
+}
 
 export function WebsiteDialog({ shop, onClose }: { shop: AdminShop; onClose: () => void }) {
   const q = useQuery({

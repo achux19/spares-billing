@@ -18,6 +18,8 @@ import AccountPage from './pages/account/AccountPage'
 import PurchasesPage from './pages/purchases/PurchasesPage'
 import PurchaseEntryPage from './pages/purchases/PurchaseEntryPage'
 import WebsiteEnquiriesPage from './pages/website/WebsiteEnquiriesPage'
+import WebsiteContentPage from './pages/website/WebsiteContentPage'
+import CataloguePrintPage from './pages/website/CataloguePage'
 import EnquiriesPage from './pages/enquiries/EnquiriesPage'
 import EnquiryFormPage from './pages/enquiries/EnquiryFormPage'
 import SuppliersPage from './pages/suppliers/SuppliersPage'
@@ -68,6 +70,10 @@ export default function App() {
                   </Route>
                   <Route element={<ProtectedRoute feature="WEBSITE" />}>
                     <Route path="/website-enquiries" element={<WebsiteEnquiriesPage />} />
+                    <Route path="/website-catalogue" element={<CataloguePrintPage />} />
+                  </Route>
+                  <Route element={<ProtectedRoute feature="WEBSITE_CONTENT" />}>
+                    <Route path="/website-content" element={<WebsiteContentPage />} />
                   </Route>
                   <Route element={<ProtectedRoute feature="REPORTS" />}>
                     <Route path="/reports" element={<ReportsPage />} />

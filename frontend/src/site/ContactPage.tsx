@@ -6,8 +6,13 @@ import { Alert, Box, Button, Paper, TextField, Typography } from '@mui/material'
 import WhatsAppIcon from '@mui/icons-material/WhatsApp'
 import PhoneIcon from '@mui/icons-material/Phone'
 import DirectionsIcon from '@mui/icons-material/Directions'
+import PlaceIcon from '@mui/icons-material/Place'
+import EmailIcon from '@mui/icons-material/Email'
+import AccessTimeIcon from '@mui/icons-material/AccessTime'
 import { publicApi } from './publicApi'
 import { mapLink, telLink, waLink } from './contact'
+import { txt } from './content'
+import { IconBadge } from './ui'
 import type { Site } from './siteTypes'
 
 const EMPTY = { name: '', phone: '', email: '', product: '', partNumber: '', quantity: '', message: '', website: '' }
@@ -44,27 +49,36 @@ export default function ContactPage() {
 
   return (
     <Box sx={{ display: 'grid', gap: 4, gridTemplateColumns: { xs: '1fr', md: '1fr 1.3fr' }, alignItems: 'start' }}>
-      <Box sx={{ display: 'grid', gap: 1.5 }}>
-        <Box sx={{ width: 48, height: 4, bgcolor: 'secondary.main' }} />
-      <Typography component="h1" variant="h3" sx={{ fontSize: { xs: 36, md: 48 } }}>Contact us</Typography>
-        <Typography color="text.secondary">Send a part number, machine model or a photo of the part. We will reply with price and availability.</Typography>
-        <Box>
-          <Typography variant="subtitle2" sx={{ fontWeight: 700 }}>Address</Typography>
-          <Typography color="text.secondary" sx={{ whiteSpace: 'pre-wrap' }}>{site.address}{site.pincode ? ` - ${site.pincode}` : ''}</Typography>
-        </Box>
-        {site.phone && <Typography color="text.secondary"><b>Phone:</b> {site.phone}</Typography>}
-        {site.email && <Typography color="text.secondary"><b>Email:</b> <a href={`mailto:${site.email}`}>{site.email}</a></Typography>}
-        {site.hours && <Typography color="text.secondary"><b>Hours:</b> {site.hours}</Typography>}
+      <Box sx={{ display: 'grid', gap: 2 }}>
+        {[
+          [PlaceIcon, 'Address', site.address ? `${site.address}${site.pincode ? ` - ${site.pincode}` : ''}` : null, null],
+          [PhoneIcon, 'Phone', site.phone, tel],
+          [EmailIcon, 'Email', site.email, site.email ? `mailto:${site.email}` : null],
+          [AccessTimeIcon, 'Opening hours', site.hours, null],
+        ].filter((r) => r[2]).map(([Icon, label, value, link]) => {
+          const I = Icon as typeof PlaceIcon
+          return (
+            <Box key={label as string} sx={{ display: 'flex', gap: 1.5, p: 2, bgcolor: 'background.paper', border: 1, borderColor: 'divider', borderRadius: 2 }}>
+              <IconBadge><I /></IconBadge>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography variant="caption" color="text.secondary" sx={{ fontWeight: 700, textTransform: 'uppercase', letterSpacing: 1 }}>{label as string}</Typography>
+                <Typography sx={{ whiteSpace: 'pre-wrap', fontWeight: 600, wordBreak: 'break-word' }}>
+                  {link ? <a href={link as string} style={{ color: 'inherit' }}>{value as string}</a> : (value as string)}
+                </Typography>
+              </Box>
+            </Box>
+          )
+        })}
         <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-          {tel && <Button variant="contained" startIcon={<PhoneIcon />} href={tel}>Call now</Button>}
-          {wa && <Button variant="outlined" startIcon={<WhatsAppIcon />} href={wa} target="_blank" rel="noopener">WhatsApp</Button>}
-          {map && <Button variant="outlined" startIcon={<DirectionsIcon />} href={map} target="_blank" rel="noopener">Get directions</Button>}
+          {tel && <Button variant="contained" color="secondary" startIcon={<PhoneIcon />} href={tel} sx={{ color: '#111' }}>Call now</Button>}
+          {wa && <Button variant="outlined" color="inherit" startIcon={<WhatsAppIcon />} href={wa} target="_blank" rel="noopener">WhatsApp</Button>}
+          {map && <Button variant="outlined" color="inherit" startIcon={<DirectionsIcon />} href={map} target="_blank" rel="noopener">Get directions</Button>}
         </Box>
       </Box>
 
-      <Paper id="enquiry" variant="outlined" sx={{ p: { xs: 2, md: 3 }, scrollMarginTop: 90 }}>
-        <Typography variant="h6" sx={{ fontWeight: 800, mb: 2 }}>Send an enquiry</Typography>
-        {sent && <Alert severity="success" sx={{ mb: 2 }}>Thank you! We have received your enquiry and will contact you soon.</Alert>}
+      <Paper id="enquiry" variant="outlined" sx={{ p: { xs: 2, md: 3 }, scrollMarginTop: 120, borderRadius: 3, borderTop: 4, borderTopColor: 'secondary.main' }}>
+        <Typography variant="h5" sx={{ mb: 2 }}>{txt(site, 'contact.form')}</Typography>
+        {sent && <Alert severity="success" sx={{ mb: 2 }}>{txt(site, 'contact.thanks')}</Alert>}
         {serverError && <Alert severity="error" sx={{ mb: 2 }}>{serverError}</Alert>}
         <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' } }}>
           <TextField label="Your name" required value={f.name} onChange={set('name')} error={!!errors.name} helperText={errors.name}
@@ -83,7 +97,7 @@ export default function ContactPage() {
             <input tabIndex={-1} autoComplete="off" name="website" value={f.website} onChange={set('website')} />
           </Box>
           <Box sx={{ gridColumn: { sm: '1 / -1' } }}>
-            <Button size="large" variant="contained" onClick={submit} disabled={send.isPending}>
+            <Button size="large" variant="contained" color="secondary" onClick={submit} disabled={send.isPending} sx={{ color: '#111', fontWeight: 800 }}>
               {send.isPending ? 'Sending…' : 'Send enquiry'}
             </Button>
           </Box>

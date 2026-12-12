@@ -36,7 +36,7 @@ export function setSeo(opts: { title: string; description: string; image?: strin
 }
 
 const PAGE_TITLES: Record<string, string> = {
-  '/': '', '/products': 'Spare parts catalogue', '/about': 'About us', '/documents': 'Documents', '/contact': 'Contact us',
+  '/': '', '/products': 'Spare parts catalogue', '/what-we-do': 'What we do', '/hose-crimping': 'Hose crimping', '/about': 'About us', '/documents': 'Documents', '/contact': 'Contact us',
 }
 
 /** Title, description and business data for every page except a single part (PartPage sets its own). */

@@ -446,6 +446,7 @@ export interface Branding {
   hasFavicon: boolean
   hasLogo: boolean
   hasSiteLogo: boolean
+  hasHero: boolean
   logoHeightMm: number
   logoWidthMm: number
   version: number

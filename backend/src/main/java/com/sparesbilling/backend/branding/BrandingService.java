@@ -97,6 +97,37 @@ public class BrandingService {
         return BrandingResponse.from(b);
     }
 
+    private static final int MAX_HERO_BYTES = 2 * 1024 * 1024;
+
+    /** The big photo at the top of the website home page. PNG, JPG or WEBP, up to 2 MB. */
+    @Transactional
+    public BrandingResponse setHero(MultipartFile file) {
+        if (file == null || file.isEmpty()) throw new IllegalArgumentException("Choose a photo first");
+        if (file.getSize() > MAX_HERO_BYTES) throw new IllegalArgumentException("Photo must be 2 MB or smaller");
+        byte[] data;
+        try {
+            data = file.getBytes();
+        } catch (IOException e) {
+            throw new IllegalArgumentException("Could not read the file");
+        }
+        String type = detectType(data);
+        if (type == null || type.equals("image/x-icon")) throw new IllegalArgumentException("Use a PNG, JPG or WEBP photo");
+        Branding b = find();
+        b.setHeroData(data);
+        b.setHeroType(type);
+        b.setUpdatedAt(LocalDateTime.now());
+        return BrandingResponse.from(b);
+    }
+
+    @Transactional
+    public BrandingResponse clearHero() {
+        Branding b = find();
+        b.setHeroData(null);
+        b.setHeroType(null);
+        b.setUpdatedAt(LocalDateTime.now());
+        return BrandingResponse.from(b);
+    }
+
     @Transactional
     public BrandingResponse clearSiteLogo() {
         Branding b = find();

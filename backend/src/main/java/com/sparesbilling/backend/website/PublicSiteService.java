@@ -38,6 +38,8 @@ public class PublicSiteService {
     private final BrandingRepository brandingRepository;
     private final ProductRepository productRepository;
     private final ProductImageRepository imageRepository;
+    private final WebsiteContentRepository contentRepository;
+    private final WebsiteGalleryService galleryService;
     private final EntityManager em;
 
     /** Throws 404 unless this shop's website is live. */
@@ -62,7 +64,9 @@ public class PublicSiteService {
         return new PublicDtos.Site(s.getShopName(), s.getAddress(), s.getPincode(),
                 w.getPhone() != null ? w.getPhone() : s.getPhone(), w.getWhatsapp(),
                 w.getTheme(), w.getAccentColor(), w.getTagline(), w.getAbout(), w.getHours(),
-                w.isShowPrice(), hasLogo, hasFavicon, w.getEmail(), w.getMapUrl(), w.getServiceText(), w.getCommitmentText(), w.getNotice());
+                w.isShowPrice(), hasLogo, hasFavicon, br != null && br.getHeroData() != null, w.getEmail(), w.getMapUrl(), w.getServiceText(), w.getCommitmentText(), w.getNotice(),
+                contentRepository.findAll().stream().collect(java.util.stream.Collectors.toMap(
+                        WebsiteContent::getContentKey, WebsiteContent::getContentValue, (a, b) -> a, java.util.LinkedHashMap::new)));
     }
 
     public record Logo(String type, byte[] data) {}
@@ -76,6 +80,15 @@ public class PublicSiteService {
             if (b.getLogoData() != null) return java.util.Optional.of(new Logo(b.getLogoType(), b.getLogoData()));
             return java.util.Optional.empty();
         });
+    }
+
+    /** The big photo for the home page, only if the shop uploaded one. */
+    @Transactional(readOnly = true)
+    public java.util.Optional<Logo> hero() {
+        settings();
+        return brandingRepository.findFirstByOrderByIdAsc()
+                .filter(b -> b.getHeroData() != null)
+                .map(b -> new Logo(b.getHeroType(), b.getHeroData()));
     }
 
     /** The shop's own icon (the one set in Shop settings) for the browser tab of the website. */
@@ -148,13 +161,30 @@ public class PublicSiteService {
         return thumb ? img.getThumbData() : img.getFullData();
     }
 
+    @Transactional(readOnly = true)
+    public List<PublicDtos.GalleryItem> gallery(String group) {
+        return galleryService.publicList(group).stream().map(i -> new PublicDtos.GalleryItem(i.id(), i.caption())).toList();
+    }
+
+    @Transactional(readOnly = true)
+    public byte[] galleryImage(Long id, boolean thumb) {
+        return galleryService.publicData(id, thumb);
+    }
+
     /** Categories that have at least one visible part (for the filter list). */
     @Transactional(readOnly = true)
-    public List<PublicDtos.Option> categories() {
+    public List<PublicDtos.Category> categories() {
         settings();
+        // one photo per category: the first photo of any shown part in it
+        java.util.Map<Long, Long> photo = new java.util.HashMap<>();
+        for (Object[] r : em.createQuery("select p.category.id, i.id from ProductImage i, Product p "
+                        + "where i.productId = p.id and p.active = true and p.showOnWebsite = true and p.category is not null "
+                        + "order by i.sortOrder, i.id", Object[].class).getResultList()) {
+            photo.putIfAbsent((Long) r[0], (Long) r[1]);
+        }
         return em.createQuery("select distinct c from Product p join p.category c "
                         + "where p.active = true and p.showOnWebsite = true order by c.name", Category.class)
-                .getResultList().stream().map(c -> new PublicDtos.Option(c.getId(), c.getName())).toList();
+                .getResultList().stream().map(c -> new PublicDtos.Category(c.getId(), c.getName(), photo.get(c.getId()))).toList();
     }
 
     @Transactional(readOnly = true)

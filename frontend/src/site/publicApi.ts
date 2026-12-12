@@ -24,3 +24,13 @@ export const faviconUrl = () => {
   const shop = devShop()
   return '/api/public/favicon' + (shop ? `?shop=${encodeURIComponent(shop)}` : '')
 }
+
+export const galleryUrl = (id: number, size: 'thumb' | 'full' = 'full') => {
+  const shop = devShop()
+  return `/api/public/gallery/${id}?size=${size}` + (shop ? `&shop=${encodeURIComponent(shop)}` : '')
+}
+
+export const heroUrl = () => {
+  const shop = devShop()
+  return '/api/public/hero' + (shop ? `?shop=${encodeURIComponent(shop)}` : '')
+}

@@ -40,7 +40,14 @@ const NAV: Entry[] = [
     ],
   },
   { label: 'Customers', to: '/customers' },
-  { label: 'Website enquiries', to: '/website-enquiries', ownerOnly: true, feature: 'WEBSITE' },
+  {
+    label: 'Website',
+    items: [
+      { label: 'Website enquiries', to: '/website-enquiries', ownerOnly: true, feature: 'WEBSITE' },
+      { label: 'Website content', to: '/website-content', ownerOnly: true, feature: 'WEBSITE_CONTENT' },
+      { label: 'Catalogue PDF', to: '/website-catalogue', ownerOnly: true, feature: 'WEBSITE' },
+    ],
+  },
   { label: 'Reports', to: '/reports', ownerOnly: true, feature: 'REPORTS' },
 ]
 

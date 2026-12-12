@@ -36,10 +36,10 @@ export default function PartCard({ part, site }: { part: PublicPart; site: Site 
       transition: 'transform .18s, border-color .18s, box-shadow .18s',
       '&:hover': { transform: 'translateY(-3px)', borderColor: 'secondary.main', boxShadow: '0 10px 28px rgba(0,0,0,.25)' } }}>
       <CardActionArea component={RouterLink} to={`/part/${part.id}`} sx={{ flexGrow: 1 }}>
-        <Box sx={{ aspectRatio: '4 / 3', bgcolor: 'action.hover', overflow: 'hidden', borderBottom: 3, borderColor: 'secondary.main', display: 'grid', placeItems: 'center', color: 'text.disabled' }}>
+        <Box sx={{ aspectRatio: '4 / 3', bgcolor: '#fff', overflow: 'hidden', borderBottom: 3, borderColor: 'secondary.main', display: 'grid', placeItems: 'center', color: 'text.disabled' }}>
           {part.imageIds.length > 0
             ? <Box component="img" loading="lazy" alt={part.name} src={photoUrl(part.imageIds[0], 'thumb')}
-                sx={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                sx={{ width: '100%', height: '100%', objectFit: 'contain' }} />
             : <BuildIcon sx={{ fontSize: 56 }} />}
         </Box>
         <CardContent>

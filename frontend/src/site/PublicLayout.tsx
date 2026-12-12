@@ -1,27 +1,42 @@
 import { useEffect, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Link as RouterLink, NavLink, Outlet, useLocation } from 'react-router-dom'
 import {
-  AppBar, Box, Button, Container, Drawer, Fab, IconButton, List, ListItemButton, ListItemText, Toolbar, Typography,
+  AppBar, Box, Button, Container, Drawer, Fab, IconButton, List, ListItemButton, ListItemText, Typography,
   useMediaQuery, useTheme,
 } from '@mui/material'
 import MenuIcon from '@mui/icons-material/Menu'
 import WhatsAppIcon from '@mui/icons-material/WhatsApp'
 import PhoneIcon from '@mui/icons-material/Phone'
-import { logoUrl } from './publicApi'
+import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown'
+import ArrowForwardIcon from '@mui/icons-material/ArrowForward'
+import PlaceIcon from '@mui/icons-material/Place'
+import { heroUrl, logoUrl, publicApi } from './publicApi'
 import { mapLink, telLink, waLink } from './contact'
 import { seoForPage } from './seo'
-import { HazardStripe } from './ui'
+import { hoseEnabled, txt } from './content'
+import { PAGE_PX, HazardStripe, PageBanner } from './ui'
 import { HEADING_FONT, type SiteLook } from './theme'
-import type { Site } from './siteTypes'
+import type { PublicCategory, Site } from './siteTypes'
 
-const LINKS = [
-  { label: 'Home', to: '/', end: true },
-  { label: 'Products', to: '/products' },
-  { label: 'What we do', to: '/#what-we-do', plain: true },
-  { label: 'About us', to: '/about' },
-  { label: 'Documents', to: '/documents' },
-  { label: 'Contact', to: '/contact', end: true },
+const linksFor = (site: Site) => [
+  { label: txt(site, 'nav.home'), to: '/', end: true },
+  { label: txt(site, 'nav.products'), to: '/products', end: false },
+  ...(hoseEnabled(site) ? [{ label: txt(site, 'nav.hose'), to: '/hose-crimping', end: false }] : []),
+  { label: txt(site, 'nav.what'), to: '/what-we-do', end: false },
+  { label: txt(site, 'nav.about'), to: '/about', end: false },
+  { label: txt(site, 'nav.docs'), to: '/documents', end: false },
+  { label: txt(site, 'nav.contact'), to: '/contact', end: true },
 ]
+
+const BANNERS: Record<string, (s: Site) => { title: string; subtitle?: string | null }> = {
+  '/products': () => ({ title: 'Spare parts catalogue', subtitle: 'Search by part number, name, vehicle or brand.' }),
+  '/hose-crimping': (s) => ({ title: txt(s, 'hose.banner'), subtitle: txt(s, 'hose.sub') }),
+  '/what-we-do': (s) => ({ title: txt(s, 'what.banner'), subtitle: txt(s, 'what.sub') }),
+  '/about': (s) => ({ title: txt(s, 'about.banner') || `About ${s.shopName}`, subtitle: s.tagline }),
+  '/documents': (s) => ({ title: txt(s, 'docs.banner'), subtitle: txt(s, 'docs.sub') }),
+  '/contact': (s) => ({ title: txt(s, 'contact.banner'), subtitle: txt(s, 'contact.sub') }),
+}
 
 function ScrollToTop() {
   const { pathname, hash } = useLocation()
@@ -35,19 +50,30 @@ function ScrollToTop() {
   return null
 }
 
-export default function PublicLayout({ site, look }: { site: Site; look: SiteLook }) {
+export default function PublicLayout({ site }: { site: Site; look: SiteLook }) {
   const wa = waLink(site, `Hello ${site.shopName}, I have an enquiry.`)
   const tel = telLink(site)
   const map = mapLink(site)
   const theme = useTheme()
   const mobile = useMediaQuery(theme.breakpoints.down('md'))
   const [open, setOpen] = useState(false)
+  const [menuFor, setMenuFor] = useState<string | null>(null)
+  const cats = useQuery({ queryKey: ['site-cats'], staleTime: 5 * 60 * 1000,
+    queryFn: async () => (await publicApi.get<PublicCategory[]>('/categories')).data })
+  const productMenu = [{ label: 'All products', to: '/products' },
+    ...(cats.data ?? []).slice(0, 10).map((c) => ({ label: c.name, to: `/products?category=${c.id}` }))]
+  const doMenu = [
+    { label: txt(site, 'what.s1t'), to: '/what-we-do#supply' },
+    { label: txt(site, 'what.s2t'), to: '/what-we-do#identify' },
+    { label: txt(site, 'what.s3t'), to: '/what-we-do#quote' },
+  ]
   const { pathname } = useLocation()
-  useEffect(() => { if (!pathname.startsWith('/part/')) seoForPage(site, pathname) }, [site, pathname])
+  useEffect(() => { if (!pathname.startsWith('/part/') && pathname !== '/hose-crimping') seoForPage(site, pathname) }, [site, pathname])
   const isHome = pathname === '/'
+  const LINKS = linksFor(site)
+  const banner = BANNERS[pathname.replace(/\/$/, '')]?.(site)
   const accent = theme.palette.secondary.main
-  // on a coloured header the active link is underlined in the header text colour, otherwise in the accent
-  const activeColor = look.headerBg.toLowerCase() === accent.toLowerCase() ? look.headerFg : accent
+  const place = (site.address ?? '').split(/[\n,]/).map((x) => x.trim()).filter(Boolean).slice(-2).join(', ')
 
   return (
     <Box sx={{ minHeight: '100vh', display: 'flex', flexDirection: 'column', bgcolor: 'background.default', color: 'text.primary' }}>
@@ -56,59 +82,109 @@ export default function PublicLayout({ site, look }: { site: Site; look: SiteLoo
         Skip to content
       </Box>
 
-      <AppBar position="sticky" elevation={0}
-        sx={{ bgcolor: look.headerBg, color: look.headerFg, borderBottom: `3px solid ${look.headerBorder}` }}>
-        <Toolbar sx={{ gap: 1, minHeight: { xs: 64, md: 84 }, maxWidth: 1200, width: '100%', mx: 'auto' }}>
-          {mobile && <IconButton color="inherit" aria-label="Menu" onClick={() => setOpen(true)}><MenuIcon /></IconButton>}
-          <Box component={RouterLink} to="/" sx={{ display: 'flex', alignItems: 'center', gap: 1.5, color: 'inherit', textDecoration: 'none', mr: 'auto', minWidth: 0 }}>
-            {site.hasLogo && <Box component="img" src={logoUrl()} alt="" sx={{ height: { xs: 40, md: 54 }, maxWidth: 150, objectFit: 'contain', bgcolor: '#fff', borderRadius: 0.5, p: 0.3 }} />}
-            <Box sx={{ minWidth: 0 }}>
-              <Typography noWrap sx={{ fontFamily: HEADING_FONT, fontWeight: 800, fontSize: { xs: 22, md: 30 }, lineHeight: 1 }}>{site.shopName}</Typography>
-              {site.tagline && (
-                <Typography noWrap sx={{ fontSize: 11.5, letterSpacing: 2.2, textTransform: 'uppercase', fontWeight: 600, mt: 0.4,
-                  color: activeColor, display: { xs: 'none', sm: 'block' } }}>{site.tagline}</Typography>
+      {/* ---------- top bar: phone and location ---------- */}
+      {(site.phone || place) && (
+        <Box sx={{ bgcolor: '#0A0A0A', color: '#F2F2F2', fontSize: 15, borderBottom: '1px solid #2A2A2A' }}>
+          <Box sx={{ width: '100%', px: PAGE_PX, py: 0.9, display: 'flex', gap: { xs: 2, md: 4 },
+            justifyContent: 'flex-end', flexWrap: 'wrap', alignItems: 'center' }}>
+            {site.phone && (
+              <Box component="a" href={tel ?? '#'} sx={{ display: 'flex', alignItems: 'center', gap: 0.8, color: 'inherit', textDecoration: 'none', fontWeight: 500 }}>
+                <PhoneIcon sx={{ fontSize: 20, color: accent }} />{site.phone}
+              </Box>
+            )}
+            {place && (
+              <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: 0.8, fontWeight: 500 }}>
+                <PlaceIcon sx={{ fontSize: 21, color: accent }} />{place}
+              </Box>
+            )}
+          </Box>
+        </Box>
+      )}
+
+      {/* ---------- main bar: white logo panel with a slanted edge + black menu ---------- */}
+      <AppBar position="sticky" elevation={0} sx={{ bgcolor: '#0A0A0A', color: '#fff', backgroundImage: 'none' }}>
+        <Box sx={{ display: 'flex', alignItems: 'stretch', minHeight: { xs: 66, md: 100 }, width: '100%' }}>
+          <Box component={RouterLink} to="/" aria-label={site.shopName}
+            sx={{ bgcolor: '#fff', color: '#111', textDecoration: 'none', display: 'flex', alignItems: 'center', gap: 1.5, flexShrink: 0,
+              pl: PAGE_PX, pr: { xs: 3, md: 9 },
+              clipPath: { xs: 'polygon(0 0, 100% 0, calc(100% - 22px) 100%, 0 100%)', md: 'polygon(0 0, 100% 0, calc(100% - 56px) 100%, 0 100%)' } }}>
+            {site.hasLogo
+              ? <Box component="img" src={logoUrl()} alt={site.shopName} sx={{ height: { xs: 46, md: 72 }, maxWidth: { xs: 190, md: 300 }, objectFit: 'contain' }} />
+              : (
+                <Box>
+                  <Typography noWrap sx={{ fontFamily: HEADING_FONT, fontWeight: 800, fontSize: { xs: 24, md: 34 }, lineHeight: 1 }}>{site.shopName}</Typography>
+                  {site.tagline && <Typography noWrap sx={{ fontSize: 12, color: '#555', mt: 0.3 }}>{site.tagline}</Typography>}
+                </Box>
               )}
-            </Box>
           </Box>
 
-          {!mobile && LINKS.map((l) => (
-            <Button key={l.to} color="inherit" {...(l.plain
-              ? { component: RouterLink, to: l.to }
-              : { component: NavLink, to: l.to, end: l.end })}
-              sx={{ fontSize: 16, fontWeight: 500, px: 1.6, borderRadius: 0, height: 84,
-                '&:hover': { color: activeColor, bgcolor: 'transparent' },
-                '&.active': { color: activeColor, fontWeight: 700, boxShadow: `inset 0 -4px 0 ${activeColor}` } }}>
-              {l.label}
-            </Button>
-          ))}
-          <Button variant="contained" color="secondary" component={RouterLink} to="/contact#enquiry"
-            sx={{ ml: 1, color: '#111', fontWeight: 800, borderRadius: 0.5, boxShadow: 'none', py: 1.4 }}>
-            Get a quote
-          </Button>
-        </Toolbar>
+          <Box sx={{ flexGrow: 1, display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: { md: 0.5, lg: 1 },
+            pr: PAGE_PX }}>
+            {!mobile && LINKS.map((l) => {
+              const menu = l.to === '/products' ? productMenu : l.to === '/what-we-do' ? doMenu : null
+              const active = l.end ? pathname === l.to : pathname.startsWith(l.to)
+              return (
+                <Box key={l.to} onMouseEnter={() => menu && setMenuFor(l.to)} onMouseLeave={() => setMenuFor(null)}
+                  sx={{ position: 'relative', alignSelf: 'stretch', display: 'flex', alignItems: 'center' }}>
+                  <Button component={RouterLink} to={l.to} color="inherit"
+                    endIcon={menu ? <KeyboardArrowDownIcon sx={{ ml: -0.5 }} /> : undefined}
+                    sx={{ fontSize: 17, fontWeight: 600, px: 1.8, height: '100%', borderRadius: 0, color: active ? accent : '#fff',
+                      boxShadow: active ? `inset 0 -4px 0 ${accent}` : 'none', '&:hover': { color: accent, bgcolor: 'transparent' } }}>
+                    {l.label}
+                  </Button>
+                  {menu && menuFor === l.to && (
+                    <Box sx={{ position: 'absolute', top: '100%', left: 0, minWidth: 240, bgcolor: '#fff', color: '#111', borderRadius: 1.5,
+                      boxShadow: '0 14px 36px rgba(0,0,0,.35)', borderTop: `4px solid ${accent}`, py: 0.5, zIndex: 1400 }}>
+                      {menu.map((m) => (
+                        <Box key={m.to} component={RouterLink} to={m.to} onClick={() => setMenuFor(null)}
+                          sx={{ display: 'block', px: 2, py: 1.1, color: '#111', textDecoration: 'none', fontWeight: 600, fontSize: 15,
+                            '&:hover': { bgcolor: '#F4F4F0' } }}>
+                          {m.label}
+                        </Box>
+                      ))}
+                    </Box>
+                  )}
+                </Box>
+              )
+            })}
+            {!mobile && (
+              <Button variant="contained" color="secondary" component={RouterLink} to="/contact#enquiry" endIcon={<ArrowForwardIcon />}
+                sx={{ ml: 2, color: '#111', fontWeight: 800, fontSize: 17, borderRadius: '12px', boxShadow: 'none', px: 3, py: 1.5, whiteSpace: 'nowrap' }}>
+                {txt(site, 'nav.quote')}
+              </Button>
+            )}
+            {mobile && <IconButton color="inherit" aria-label="Menu" onClick={() => setOpen(true)}><MenuIcon /></IconButton>}
+          </Box>
+        </Box>
       </AppBar>
-      <Drawer open={open} onClose={() => setOpen(false)}>
-        <List sx={{ width: 250 }}>
+      <Drawer anchor="right" open={open} onClose={() => setOpen(false)}>
+        <List sx={{ width: 260 }}>
           {LINKS.map((l) => (
-            <ListItemButton key={l.to} component={l.plain ? RouterLink : NavLink} to={l.to} end={l.end} onClick={() => setOpen(false)}>
+            <ListItemButton key={l.to} component={NavLink} to={l.to} end={l.end} onClick={() => setOpen(false)}>
               <ListItemText primary={l.label} slotProps={{ primary: { sx: { fontWeight: 600 } } }} />
             </ListItemButton>
           ))}
+          <ListItemButton component={RouterLink} to="/contact#enquiry" onClick={() => setOpen(false)}>
+            <ListItemText primary={txt(site, 'nav.quote')} slotProps={{ primary: { sx: { fontWeight: 800, color: 'secondary.main' } } }} />
+          </ListItemButton>
         </List>
       </Drawer>
 
       {isHome ? (
         <Box id="main" sx={{ flexGrow: 1 }}><Outlet context={{ site }} /></Box>
       ) : (
-        <Container id="main" maxWidth="lg" sx={{ py: { xs: 3, md: 5 }, flexGrow: 1 }}>
-          <Outlet context={{ site }} />
-        </Container>
+        <Box id="main" sx={{ flexGrow: 1 }}>
+          {banner && <PageBanner title={banner.title} subtitle={banner.subtitle} image={site.hasHero ? heroUrl() : null} />}
+          <Container maxWidth={false} disableGutters sx={{ px: PAGE_PX, py: { xs: 3, md: 5 } }}>
+            <Outlet context={{ site }} />
+          </Container>
+        </Box>
       )}
 
       {/* ---------- footer ---------- */}
       <Box component="footer" sx={{ bgcolor: '#0A0A0A', color: '#E8E8E8', mt: 6 }}>
         <HazardStripe height={10} />
-        <Container maxWidth="lg" sx={{ py: 6, display: 'grid', gap: 4, gridTemplateColumns: { xs: '1fr', md: '2fr 1fr 1.5fr' } }}>
+        <Container maxWidth={false} disableGutters sx={{ px: PAGE_PX, py: 6, display: 'grid', gap: 4, gridTemplateColumns: { xs: '1fr', md: '2fr 1fr 1.5fr' } }}>
           <Box>
             <Typography sx={{ fontFamily: HEADING_FONT, fontWeight: 800, fontSize: 30, lineHeight: 1 }}>{site.shopName}</Typography>
             {site.tagline && <Typography sx={{ fontSize: 12, letterSpacing: 2, textTransform: 'uppercase', color: accent, mt: 0.5 }}>{site.tagline}</Typography>}
@@ -116,7 +192,7 @@ export default function PublicLayout({ site, look }: { site: Site; look: SiteLoo
           </Box>
           <Box>
             <Typography sx={{ fontFamily: HEADING_FONT, fontWeight: 800, fontSize: 20, color: accent, mb: 1 }}>Quick links</Typography>
-            {LINKS.filter((l) => !l.plain).map((l) => (
+            {LINKS.map((l) => (
               <Typography key={l.to} variant="body2" sx={{ mb: 0.6 }}>
                 <Box component={RouterLink} to={l.to} sx={{ color: '#D5D5D5', textDecoration: 'none', '&:hover': { color: accent } }}>{l.label}</Box>
               </Typography>
@@ -137,7 +213,7 @@ export default function PublicLayout({ site, look }: { site: Site; look: SiteLoo
           </Box>
         </Container>
         <Box sx={{ borderTop: '1px solid #222', py: 2 }}>
-          <Container maxWidth="lg">
+          <Container maxWidth={false} disableGutters sx={{ px: PAGE_PX }}>
             {site.notice && <Typography variant="caption" sx={{ display: 'block', color: '#8E8E8E', mb: 0.5 }}>{site.notice}</Typography>}
             <Typography variant="caption" sx={{ color: '#8E8E8E' }}>© {new Date().getFullYear()} {site.shopName}. All rights reserved.</Typography>
           </Container>

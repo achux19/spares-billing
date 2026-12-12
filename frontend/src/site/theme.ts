@@ -37,7 +37,7 @@ export function siteTheme(key: string, accent?: string | null): SiteLook {
     },
     shape: { borderRadius: 3 },
     components: {
-      MuiButton: { styleOverrides: { root: { borderRadius: 3, paddingInline: 22 }, sizeLarge: { paddingBlock: 12, fontSize: 16 } } },
+      MuiButton: { styleOverrides: { root: { borderRadius: 999, paddingInline: 24 }, sizeLarge: { paddingBlock: 13, fontSize: 17 } } },
       MuiPaper: { styleOverrides: { root: { backgroundImage: 'none' } } },
     },
   }
@@ -62,6 +62,6 @@ export function siteTheme(key: string, accent?: string | null): SiteLook {
     theme: createTheme({ ...common, palette: { mode: 'dark', primary: { main, contrastText: contrast(main) },
       secondary: { main }, background: { default: '#0E0E0E', paper: '#181818' },
       text: { primary: '#FFFFFF', secondary: '#B9B9B9' }, divider: '#2A2A2A' } }),
-    headerBg: '#050505', headerFg: '#FFFFFF', headerBorder: main,
+    headerBg: '#FFFFFF', headerFg: '#111111', headerBorder: main,
   }
 }

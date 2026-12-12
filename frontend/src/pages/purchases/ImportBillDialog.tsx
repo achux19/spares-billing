@@ -18,17 +18,17 @@ export interface ImportedRow {
 }
 
 interface Parsed {
-  part: string; name: string; hsn: string; qty: number; list: number; disc: number; gst: number; problem: string
+  part: string; name: string; cat: string; hsn: string; qty: number; list: number; disc: number; gst: number; problem: string
 }
 interface Row extends Parsed { existing: Product | null }
 
 // 1-based column numbers in the pasted rows. 0 means the sheet has no such column.
 // The defaults match your supplier's bill layout.
-const DEFAULT_MAP = { part: 2, name: 3, hsn: 4, qty: 5, list: 7, disc: 9, cgst: 12, sgst: 14, igst: 16 }
+const DEFAULT_MAP = { part: 2, name: 3, hsn: 4, qty: 5, list: 7, disc: 9, cgst: 12, sgst: 14, igst: 16, cat: 0 }
 type MapKey = keyof typeof DEFAULT_MAP
 const LABELS: Record<MapKey, string> = {
   part: 'Part number', name: 'Description', hsn: 'HSN', qty: 'Quantity', list: 'List rate',
-  disc: 'Discount %', cgst: 'CGST %', sgst: 'SGST %', igst: 'IGST %',
+  disc: 'Discount %', cgst: 'CGST %', sgst: 'SGST %', igst: 'IGST %', cat: 'Category (optional)',
 }
 
 const r2 = (n: number) => Math.round(n * 100) / 100
@@ -65,7 +65,7 @@ function parse(text: string, m: typeof DEFAULT_MAP, fallbackGst: number): Parsed
     else if (disc < 0 || disc > 100) problem = 'Discount must be 0 to 100'
     else if (gst < 0 || gst > 40) problem = 'GST must be 0 to 40'
     out.push({
-      part, name: at(m.name).slice(0, 200), hsn: at(m.hsn).replace(/\D/g, '').slice(0, 8),
+      part, name: at(m.name).slice(0, 200), cat: at(m.cat), hsn: at(m.hsn).replace(/\D/g, '').slice(0, 8),
       qty, list, disc, gst, problem,
     })
   }
@@ -89,11 +89,45 @@ function mergeDuplicates(rows: Parsed[]): Parsed[] {
   return out
 }
 
+// Shows the first pasted rows under numbered columns, and which column is used for what
+function ColumnPreview({ text, map }: { text: string; map: typeof DEFAULT_MAP }) {
+  const lines = text.split(/\r?\n/).filter((l) => l.trim()).slice(0, 4).map((l) => l.split('\t'))
+  const width = Math.min(30, Math.max(0, ...lines.map((c) => c.length)))
+  const usedBy = (n: number) => (Object.keys(map) as MapKey[]).filter((k) => map[k] === n).map((k) => LABELS[k])
+  return (
+    <Box sx={{ mt: 2, overflowX: 'auto' }}>
+      <Typography variant="caption" color="text.secondary">
+        What we see in the first rows. The coloured heading shows what each column will be used as. Wrong? Change the numbers under "Column numbers".
+      </Typography>
+      <Table size="small" sx={{ '& td, & th': { whiteSpace: 'nowrap', py: 0.5 } }}>
+        <TableHead>
+          <TableRow>
+            {Array.from({ length: width }, (_, i) => {
+              const u = usedBy(i + 1)
+              return (
+                <TableCell key={i} sx={{ bgcolor: u.length ? 'primary.main' : 'grey.200', color: u.length ? 'primary.contrastText' : 'text.secondary', fontWeight: 700 }}>
+                  {i + 1}{u.length ? ` · ${u.join(', ')}` : ''}
+                </TableCell>
+              )
+            })}
+          </TableRow>
+        </TableHead>
+        <TableBody>
+          {lines.map((c, r) => (
+            <TableRow key={r}>{Array.from({ length: width }, (_, i) => <TableCell key={i}>{(c[i] ?? '').slice(0, 30)}</TableCell>)}</TableRow>
+          ))}
+        </TableBody>
+      </Table>
+    </Box>
+  )
+}
+
 export default function ImportBillDialog({
   onClose, onImport,
 }: { onClose: () => void; onImport: (rows: ImportedRow[]) => void }) {
   const [text, setText] = useState('')
-  const [map, setMap] = usePersistentState<typeof DEFAULT_MAP>('spares_import_map', DEFAULT_MAP)
+  const [savedMap, setMap] = usePersistentState<typeof DEFAULT_MAP>('spares_import_map', DEFAULT_MAP)
+  const map = { ...DEFAULT_MAP, ...savedMap }
   const [fallbackGst, setFallbackGst] = useState('18')
   const [brandId, setBrandId] = useState('')
   const [categoryId, setCategoryId] = useState('')
@@ -138,6 +172,46 @@ export default function ImportBillDialog({
     }
   }
 
+  // a category column wins when its text matches one of your categories; otherwise the box below is used
+  const categoryFor = (r: Parsed): number | null => {
+    const hit = r.cat ? categories.data?.find((c) => c.name.trim().toLowerCase() === r.cat.trim().toLowerCase()) : undefined
+    return hit ? hit.id : categoryId ? Number(categoryId) : null
+  }
+
+  // CSV file saved from Excel or a supplier portal: turned into the same tab-separated rows as a paste
+  const loadCsv = async (file: File) => {
+    setError('')
+    if (/\.(xlsx|xlsm|xls)$/i.test(file.name)) {
+      try {
+        const XLSX = await import('xlsx')
+        const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' })
+        const sheet = wb.Sheets[wb.SheetNames[0]]
+        const grid = XLSX.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: false, defval: '', blankrows: false })
+        setText(grid.map((r) => r.map((c) => String(c ?? '').replace(/[\t\r\n]+/g, ' ').trim()).join('\t')).join('\n'))
+      } catch (e) {
+        setError('Could not read that Excel file: ' + errorMessage(e))
+      }
+      return
+    }
+    const raw = await file.text()
+    const rowsOut: string[] = []
+    for (const line of raw.split(/\r?\n/)) {
+      if (!line.trim()) continue
+      const sep = line.includes('\t') ? '\t' : (line.split(';').length > line.split(',').length ? ';' : ',')
+      const cells: string[] = []
+      let cur = '', q = false
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i]
+        if (ch === '"') { if (q && line[i + 1] === '"') { cur += '"'; i++ } else q = !q }
+        else if (ch === sep && !q) { cells.push(cur); cur = '' }
+        else cur += ch
+      }
+      cells.push(cur)
+      rowsOut.push(cells.join('\t'))
+    }
+    setText(rowsOut.join('\n'))
+  }
+
   const confirm = async () => {
     if (!rows) return
     setBusy(true)
@@ -153,7 +227,7 @@ export default function ImportBillDialog({
         try {
           product = (await api.post<Product>('/products', {
             partNumber: r.part, name: r.name || r.part,
-            brandId: brandId ? Number(brandId) : null, categoryId: categoryId ? Number(categoryId) : null,
+            brandId: brandId ? Number(brandId) : null, categoryId: categoryFor(r),
             vehicleCompatibility: null, hsnCode: r.hsn || null, gstRate: r.gst,
             mrp: sell, purchasePrice: cost, sellingPrice: sell, listPrice: r.list,
             minStock: 0, rackLocation: null, openingStock: 0,
@@ -193,16 +267,24 @@ export default function ImportBillDialog({
               In Excel, select the item rows of the bill (not the heading), copy, and paste below. New part numbers are
               created for you; known ones are added to the purchase.
             </Alert>
+            <Button component="label" size="small" variant="outlined" sx={{ mb: 1 }}>
+              Open an Excel or CSV file
+              <input hidden type="file" accept=".xlsx,.xls,.xlsm,.csv,.txt" onChange={(e) => { const f = e.target.files?.[0]; if (f) void loadCsv(f); e.target.value = '' }} />
+            </Button>
+            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+              The first sheet of the Excel file is used. Supplier bill is a PDF? Open it in Excel (or copy the table from the PDF) and paste here. Scanned PDFs cannot be read reliably, so we check every line with you before anything is added.
+            </Typography>
             <TextField multiline minRows={8} maxRows={14} fullWidth autoFocus value={text}
               placeholder="Paste the rows here"
               onChange={(e) => setText(e.target.value)} slotProps={{ htmlInput: { style: { fontFamily: 'monospace', fontSize: 13 } } }} />
+            {text.trim() && <ColumnPreview text={text} map={map} />}
             <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mt: 2 }}>
               <TextField select size="small" label="Brand for new parts" value={brandId} sx={{ minWidth: 200 }}
                 onChange={(e) => setBrandId(e.target.value)} slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
                 <MenuItem value="">None</MenuItem>
                 {brands.data?.map((b) => <MenuItem key={b.id} value={b.id.toString()}>{b.name}</MenuItem>)}
               </TextField>
-              <TextField select size="small" label="Category for new parts" value={categoryId} sx={{ minWidth: 200 }}
+              <TextField select size="small" label="Category for new parts (when no category column)" value={categoryId} sx={{ minWidth: 200 }}
                 onChange={(e) => setCategoryId(e.target.value)} slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
                 <MenuItem value="">None</MenuItem>
                 {categories.data?.map((c) => <MenuItem key={c.id} value={c.id.toString()}>{c.name}</MenuItem>)}

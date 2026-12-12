@@ -73,6 +73,28 @@ public class BrandingController {
         return service.clearSiteLogo();
     }
 
+    @GetMapping("/hero")
+    public ResponseEntity<byte[]> hero() {
+        Branding b = service.find();
+        if (b.getHeroData() == null) return ResponseEntity.notFound().build();
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(b.getHeroType()))
+                .cacheControl(CacheControl.noCache().cachePrivate())
+                .body(b.getHeroData());
+    }
+
+    @PostMapping(value = "/hero", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PreAuthorize("hasRole('OWNER')")
+    public BrandingResponse uploadHero(@RequestParam("file") MultipartFile file) {
+        return service.setHero(file);
+    }
+
+    @DeleteMapping("/hero")
+    @PreAuthorize("hasRole('OWNER')")
+    public BrandingResponse clearHero() {
+        return service.clearHero();
+    }
+
     @PutMapping("/logo-size")
     @PreAuthorize("hasRole('OWNER')")
     public BrandingResponse logoSize(@Valid @RequestBody LogoSizeRequest req) {

@@ -12,12 +12,15 @@ export interface Site {
   showPrice: boolean
   hasLogo: boolean
   hasFavicon: boolean
+  hasHero: boolean
   email: string | null
   mapUrl: string | null
   serviceText: string | null
   commitmentText: string | null
   notice: string | null
+  content: Record<string, string>
 }
+export interface GalleryItem { id: number; caption: string | null }
 export interface PublicDoc { id: number; title: string; sizeKb: number }
 export interface PublicPart {
   id: number
@@ -32,6 +35,7 @@ export interface PublicPart {
   imageIds: number[]
 }
 export interface PublicOption { id: number; name: string }
+export interface PublicCategory { id: number; name: string; imageId: number | null }
 export interface PublicPage {
   content: PublicPart[]
   page: number

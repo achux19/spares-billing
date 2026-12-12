@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import {
   Alert, Box, Button, Checkbox, Dialog, DialogActions, DialogContent, DialogTitle, FormControlLabel, MenuItem, TextField, Typography,
@@ -7,6 +7,7 @@ import { api, errorMessage } from '../../api/client'
 import { inr, type NameItem, type Product } from '../../api/types'
 import { useFeatures } from '../../hooks/useFeatures'
 import PartPhotos from '../../components/PartPhotos'
+import { uploadPhoto } from '../../utils/ImageResize'
 
 interface Props {
   product: Product | null // null = create
@@ -127,6 +128,10 @@ export default function ProductFormDialog({ product, brands, categories, onClose
   const [f, setF] = useState<Form>(() => makeInitial(product))
   const [errors, setErrors] = useState<Errors>({})
   const [general, setGeneral] = useState<string[]>([])
+  // photos picked while adding a NEW part: uploaded right after the part is saved
+  const [newPhotos, setNewPhotos] = useState<File[]>([])
+  const [photoWarn, setPhotoWarn] = useState('')
+  const photoInput = useRef<HTMLInputElement>(null)
 
   // Part-number check: runs when you leave the box (or change the brand)
   const [partWarn, setPartWarn] = useState('')
@@ -228,9 +233,26 @@ export default function ProductFormDialog({ product, brands, categories, onClose
         rackLocation: f.rackLocation.trim() || null,
         openingStock: isEdit ? null : Number(f.openingStock) || 0,
       }
-      return isEdit ? api.put(`/products/${product!.id}`, body) : api.post('/products', body)
+      if (isEdit) return api.put(`/products/${product!.id}`, body)
+      const created = await api.post<{ id: number }>('/products', body)
+      // the part is saved; now its photos. A failed photo must not hide that the part was saved.
+      const failed: string[] = []
+      for (const file of newPhotos.slice(0, 5)) {
+        try {
+          await uploadPhoto(`/product-images?productId=${created.data.id}`, file, (u, form) => api.post(u, form))
+        } catch (e) {
+          failed.push(`${file.name}: ${e instanceof Error && !('response' in e) ? e.message : errorMessage(e)}`)
+        }
+      }
+      return { ...created, failedPhotos: failed }
     },
-    onSuccess: () => {
+    onSuccess: (res) => {
+      const failed = (res as { failedPhotos?: string[] }).failedPhotos ?? []
+      if (failed.length > 0) {
+        setPhotoWarn(`The part is saved, but ${failed.length} photo(s) did not upload: ${failed.join('; ')}. Open the part and add them again.`)
+        qc.invalidateQueries({ queryKey: ['products'] })
+        return
+      }
       qc.invalidateQueries({ queryKey: ['products'] })
       qc.invalidateQueries({ queryKey: ['product-prices'] })
       qc.invalidateQueries({ queryKey: ['product-live'] }) // unfinished bills, purchases and quotations pick up the new values
@@ -298,10 +320,31 @@ export default function ProductFormDialog({ product, brands, categories, onClose
           )}
           {has('WEBSITE') && isEdit && product && <PartPhotos productId={product.id} />}
           {has('WEBSITE') && !isEdit && (
-            <Typography variant="caption" color="text.secondary" sx={{ gridColumn: { sm: '1 / -1' } }}>
-              Save the part first, then open it again to add photos.
-            </Typography>
+            <Box sx={{ gridColumn: { sm: '1 / -1' } }}>
+              <Typography variant="subtitle2" sx={{ mb: 1 }}>Photos (shown on your website)</Typography>
+              <Box sx={{ display: 'flex', gap: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
+                {newPhotos.map((file, i) => (
+                  <Box key={`${file.name}-${i}`} sx={{ position: 'relative', width: 110 }}>
+                    <Box component="img" src={URL.createObjectURL(file)} alt={file.name}
+                      sx={{ width: 110, height: 82, objectFit: 'cover', borderRadius: 1, display: 'block' }} />
+                    <Button size="small" color="error" onClick={() => setNewPhotos(newPhotos.filter((_, j) => j !== i))}>Remove</Button>
+                  </Box>
+                ))}
+                <input ref={photoInput} type="file" accept="image/jpeg,image/png,image/webp" multiple hidden
+                  onChange={(e) => {
+                    const picked = Array.from(e.target.files ?? []); e.target.value = ''
+                    setNewPhotos([...newPhotos, ...picked].slice(0, 5))
+                  }} />
+                <Button variant="outlined" disabled={newPhotos.length >= 5 || save.isPending} onClick={() => photoInput.current?.click()}>
+                  Add photos
+                </Button>
+              </Box>
+              <Typography variant="caption" color="text.secondary">
+                Up to 5. They upload when you press Save. Photos are shrunk automatically.
+              </Typography>
+            </Box>
           )}
+          {photoWarn && <Alert severity="warning" sx={{ gridColumn: { sm: '1 / -1' } }}>{photoWarn}</Alert>}
           {!isEdit && (
             <TextField label="Opening stock" type="number"
               {...field('openingStock', 'Quantity already on the shelf today')} />
@@ -309,8 +352,8 @@ export default function ProductFormDialog({ product, brands, categories, onClose
         </Box>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Cancel</Button>
-        <Button variant="contained" onClick={submit} disabled={save.isPending}>
+        <Button onClick={onClose}>{photoWarn ? 'Close' : 'Cancel'}</Button>
+        <Button variant="contained" onClick={submit} disabled={save.isPending || photoWarn !== ''}>
           {save.isPending ? 'Saving…' : 'Save'}
         </Button>
       </DialogActions>

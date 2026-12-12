@@ -1,3 +1,4 @@
+import { Link as RouterLink } from 'react-router-dom'
 import { Box, Typography, type SxProps, type Theme } from '@mui/material'
 
 /** Diagonal yellow/black warning stripe, like machinery decals. */
@@ -67,6 +68,42 @@ export function MachineArt({ sx }: { sx?: SxProps<Theme> }) {
         <circle cx="470" cy="332" r="46" fill="#1a1a1a" stroke="#0a0a0a" strokeWidth="4" />
         <circle cx="470" cy="332" r="24" fill="#bdbdbd" /><circle cx="470" cy="332" r="9" fill="#444" />
       </g>
+    </Box>
+  )
+}
+
+/** Side padding of every section: 12px on phones, 16px on tablets, 24px on computers. Content uses the full width. */
+export const PAGE_PX = { xs: '12px', sm: '16px', md: '24px' }
+
+/** The dark band at the top of every inner page: breadcrumb, title and one line of text (the shop's home photo behind it, if any). */
+export function PageBanner({ title, subtitle, image }: { title: string; subtitle?: string | null; image?: string | null }) {
+  return (
+    <Box sx={{
+      color: '#fff', borderBottom: (t) => `4px solid ${t.palette.secondary.main}`,
+      background: image
+        ? `linear-gradient(90deg, rgba(8,8,8,.93) 0%, rgba(8,8,8,.8) 55%, rgba(8,8,8,.45) 100%), url(${image}) center / cover no-repeat`
+        : '#0A0A0A',
+    }}>
+      <Box sx={{ width: '100%', px: PAGE_PX, py: { xs: 4, md: 6 } }}>
+        <Typography sx={{ fontSize: 14, color: '#CFCFCF' }}>
+          <Box component={RouterLink} to="/" sx={{ color: 'inherit', textDecoration: 'none', '&:hover': { color: '#fff' } }}>Home</Box>
+          {'  /  '}
+          <Box component="span" sx={{ color: 'secondary.main', fontWeight: 600 }}>{title}</Box>
+        </Typography>
+        <Box sx={{ width: 70, height: 4, bgcolor: 'secondary.main', mt: 1.5, mb: 1.5 }} />
+        <Typography component="h1" sx={{ fontFamily: "'Barlow Condensed', 'Arial Narrow', Impact, sans-serif", fontWeight: 800,
+          fontSize: { xs: 38, md: 56 }, lineHeight: 1.05 }}>{title}</Typography>
+        {subtitle && <Typography sx={{ mt: 1.5, fontSize: { xs: 16, md: 18 }, color: '#DADADA', maxWidth: 720 }}>{subtitle}</Typography>}
+      </Box>
+    </Box>
+  )
+}
+
+/** A small square in the accent colour holding an icon. */
+export function IconBadge({ children }: { children: React.ReactNode }) {
+  return (
+    <Box sx={{ width: 46, height: 46, flexShrink: 0, bgcolor: 'secondary.main', color: '#111', display: 'grid', placeItems: 'center', borderRadius: 1 }}>
+      {children}
     </Box>
   )
 }

@@ -51,6 +51,14 @@ public class AdminShopController {
         return service.website(id);
     }
 
+    @GetMapping("/shops/{id}/website-content")
+    public java.util.Map<String, String> websiteContent(@PathVariable Long id) { return service.websiteContent(id); }
+
+    @PutMapping("/shops/{id}/website-content")
+    public java.util.Map<String, String> saveWebsiteContent(@PathVariable Long id, @RequestBody java.util.Map<String, String> values) {
+        return service.saveWebsiteContent(id, values);
+    }
+
     @PutMapping("/shops/{id}/website")
     public com.sparesbilling.backend.website.WebsiteSettingsResponse saveWebsite(
             @PathVariable Long id, @Valid @RequestBody com.sparesbilling.backend.website.WebsiteSettingsRequest req) {

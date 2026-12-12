@@ -293,14 +293,14 @@ class TenantIsolationTest {
 
         // the same username may exist in two shops
         expect(201, call("POST", "/api/users", owner2Tok,
-                        "{\"username\":\"owner1\",\"password\":\"Passw0rd!3\",\"fullName\":\"Same Name\",\"role\":\"STAFF\"}"),
+                "{\"username\":\"owner1\",\"password\":\"Passw0rd!3\",\"fullName\":\"Same Name\",\"role\":\"STAFF\"}"),
                 "same username in shop2");
         login("shop2", "owner1", "Passw0rd!3");
         login("main", "owner1", "Passw0rd!1");          // shop1's owner1 is unchanged
 
         // a shop owner can never create a platform admin
         refused(call("POST", "/api/users", owner2Tok,
-                        "{\"username\":\"evil\",\"password\":\"Passw0rd!4\",\"fullName\":\"Evil\",\"role\":\"SUPER_ADMIN\"}"),
+                "{\"username\":\"evil\",\"password\":\"Passw0rd!4\",\"fullName\":\"Evil\",\"role\":\"SUPER_ADMIN\"}"),
                 "owner creating SUPER_ADMIN");
     }
 
@@ -730,8 +730,8 @@ class TenantIsolationTest {
 
         // extra settings show on the public site
         expect(200, call("PUT", "/api/website-settings", owner2Tok,
-                        "{\"enabled\":true,\"showPrice\":true,\"theme\":\"BLACK_YELLOW\",\"email\":\"shop@example.com\","
-                                + "\"mapUrl\":\"https://maps.google.com/?q=shop\",\"serviceText\":\"Send a photo\",\"notice\":\"Independent dealer\"}"),
+                "{\"enabled\":true,\"showPrice\":true,\"theme\":\"BLACK_YELLOW\",\"email\":\"shop@example.com\","
+                        + "\"mapUrl\":\"https://maps.google.com/?q=shop\",\"serviceText\":\"Send a photo\",\"notice\":\"Independent dealer\"}"),
                 "save extra settings");
         refused(call("PUT", "/api/website-settings", owner2Tok,
                 "{\"enabled\":true,\"showPrice\":true,\"mapUrl\":\"javascript:alert(1)\"}"), "map link must be https");
@@ -878,5 +878,79 @@ class TenantIsolationTest {
         assertFalse(call("GET", "/api/branding", owner1Tok, null).body().contains("\"hasSiteLogo\":true"), "shop1 got a site logo");
     }
 
-//    static String null { return null; }
+    @Test @Order(22)
+    void walkInNameAndPhoneAreOptionalAndShown() throws Exception {
+        Resp named = call("POST", "/api/invoices", owner2Tok,
+                "{\"walkInName\":\"Murugan\",\"walkInPhone\":\"98765 43210\","
+                + "\"items\":[{\"productId\":" + p2 + ",\"quantity\":1}]}");
+        expect(201, named, "named walk-in bill");
+        assertTrue(named.body().contains("Murugan") && named.body().contains("9876543210"), named.body());
+        long id = num(named.body(), "id");
+        assertTrue(call("GET", "/api/invoices/" + id, owner2Tok, null).body().contains("Murugan"), "reloaded bill");
+        assertTrue(call("GET", "/api/invoices?q=Murugan", owner2Tok, null).body().contains("Murugan (walk-in)"), "list shows name");
+        assertFalse(call("GET", "/api/invoices?q=Murugan", owner1Tok, null).body().contains("Murugan"), "other shop sees it");
+        Resp bad = call("POST", "/api/invoices", owner2Tok,
+                "{\"walkInPhone\":\"abc\",\"items\":[{\"productId\":" + p2 + ",\"quantity\":1}]}");
+        assertTrue(bad.status() == 400, "bad phone: " + bad.status());
+        expect(201, call("POST", "/api/invoices", owner2Tok,
+                "{\"items\":[{\"productId\":" + p2 + ",\"quantity\":1}]}"), "plain walk-in still works");
+    }
+
+    @Test @Order(23)
+    void homePagePhotoAndCategoryTiles() throws Exception {
+        assertTrue(pubBytes("/api/public/hero", "shop2").statusCode() == 404, "no hero photo yet");
+        refused(upload("/api/branding/hero", null, "h.png", samplePng(300, 120)), "hero needs a login");
+        expect(200, upload("/api/branding/hero", owner2Tok, "h.png", samplePng(300, 120)), "upload hero");
+        assertTrue(call("GET", "/api/branding", owner2Tok, null).body().contains("\"hasHero\":true"), "branding says hero");
+        assertTrue(pubBytes("/api/public/hero", "shop2").statusCode() == 200, "public hero");
+        assertTrue(pub("/api/public/site", "shop2").body().contains("\"hasHero\":true"), "site says hero");
+        assertTrue(pubBytes("/api/public/hero", "shop1").statusCode() == 404, "shop1 must not get shop2's photo");
+        assertTrue(pub("/api/public/categories", "shop2").body().contains("imageId"), "category tiles carry imageId");
+        assertTrue(call("DELETE", "/api/branding/hero", owner2Tok, null).status() < 300, "remove hero");
+        assertTrue(pubBytes("/api/public/hero", "shop2").statusCode() == 404, "hero gone");
+    }
+
+    @Test @Order(24)
+    void editableContentAndGallery() throws Exception {
+        // the owner's content editor is a separate switch the Super Admin controls
+        expect(403, call("GET", "/api/website-content", owner2Tok, null), "content page off until Super Admin allows it");
+        expect(200, call("PUT", "/api/admin/shops/" + shop2Id + "/website-content", superTok, "{\"about.title\":\"Set by admin\"}"), "super admin edits content");
+        assertTrue(call("GET", "/api/admin/shops/" + shop2Id + "/website-content", superTok, null).body().contains("Set by admin"), "admin reads it back");
+        assertFalse(call("GET", "/api/admin/shops/" + shop2Id + "/website-content", superTok, null).body().isEmpty(), "admin content body");
+        expect(200, call("PUT", "/api/admin/shops/" + shop2Id + "/features", superTok,
+                "{\"features\":[\"PURCHASES\",\"QUOTATIONS\",\"CREDIT_NOTES\",\"EWAY\",\"REPORTS\",\"WEBSITE\",\"WEBSITE_CONTENT\"]}"), "allow content editing");
+        refused(call("GET", "/api/admin/shops/" + shop2Id + "/website-content", owner2Tok, null), "owner calling admin content API");
+        expect(200, call("PUT", "/api/admin/shops/" + shop2Id + "/website-content", superTok, "{\"about.title\":\"\"}"), "admin clears");
+        // content: save, read back, appears on the public site, reset by blanking, never leaks to another shop
+        Resp put = call("PUT", "/api/website-content", owner2Tok, "{\"hose.banner\":\"Hose Crimping Kadayanallur\",\"hose.enabled\":\"true\"}");
+        expect(200, put, "save content");
+        assertTrue(put.body().contains("Hose Crimping Kadayanallur"), put.body());
+        assertTrue(pub("/api/public/site", "shop2").body().contains("Hose Crimping Kadayanallur"), "public site carries the text");
+        assertFalse(call("GET", "/api/website-content", owner1Tok, null).body().contains("Kadayanallur"), "shop1 sees shop2's text");
+        assertTrue(call("PUT", "/api/website-content", owner2Tok, "{\"bad key!\":\"x\"}").status() == 400, "bad key refused");
+        expect(200, call("PUT", "/api/website-content", owner2Tok, "{\"hose.banner\":\"\"}"), "blank resets");
+        assertFalse(call("GET", "/api/website-content", owner2Tok, null).body().contains("Hose Crimping Kadayanallur"), "reset");
+
+        // gallery: upload, list, public image, other shop gets nothing
+        Resp up = upload("/api/website-gallery?group=hose&caption=Crimper", owner2Tok, "g.png", samplePng(400, 300));
+        expect(201, up, "gallery upload");
+        long gid = num(up.body(), "id");
+        assertTrue(call("GET", "/api/website-gallery?group=hose", owner2Tok, null).body().contains("Crimper"), "listed");
+        assertTrue(pubBytes("/api/public/gallery/" + gid + "?size=thumb", "shop2").statusCode() == 200, "public photo");
+        assertTrue(pub("/api/public/gallery?group=hose", "shop2").body().contains("Crimper"), "public list");
+        assertFalse(call("GET", "/api/website-gallery?group=hose", owner1Tok, null).body().contains("Crimper"), "shop1 sees shop2's photo");
+        assertTrue(call("PUT", "/api/website-gallery/" + gid, owner2Tok, "{\"caption\":\"New\"}").status() < 300, "caption");
+        assertTrue(call("DELETE", "/api/website-gallery/" + gid, owner2Tok, null).status() < 300, "delete");
+        assertTrue(pubBytes("/api/public/gallery/" + gid, "shop2").statusCode() == 404, "gone");
+    }
+
+    @Test @Order(25)
+    void catalogueDataIsPerShopAndPriceOnlyOnRequest() {
+        Resp d = call("GET", "/api/website-catalogue/data?products=true&prices=false", owner2Tok, null);
+        expect(200, d, "catalogue data");
+        assertTrue(d.body().contains("Second Shop"), "own shop name");
+        assertFalse(d.body().contains("purchasePrice"), "no cost in catalogue");
+        assertFalse(call("GET", "/api/website-catalogue/data?products=true", owner1Tok, null).body().contains("Second Shop"), "shop1 must not see shop2");
+        expect(401, call("GET", "/api/website-catalogue/data", null, null), "catalogue needs a login");
+    }
 }

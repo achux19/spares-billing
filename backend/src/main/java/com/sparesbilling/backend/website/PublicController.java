@@ -32,6 +32,30 @@ public class PublicController {
                 .orElseGet(() -> org.springframework.http.ResponseEntity.notFound().build());
     }
 
+    @GetMapping("/gallery")
+    public List<PublicDtos.GalleryItem> gallery(@RequestParam(defaultValue = "hose") String group) {
+        return service.gallery(group);
+    }
+
+    @GetMapping("/gallery/{id}")
+    public org.springframework.http.ResponseEntity<byte[]> galleryImage(@PathVariable Long id,
+                                                                         @RequestParam(defaultValue = "full") String size) {
+        return org.springframework.http.ResponseEntity.ok()
+                .contentType(org.springframework.http.MediaType.IMAGE_JPEG)
+                .cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofDays(1)).cachePublic())
+                .body(service.galleryImage(id, "thumb".equals(size)));
+    }
+
+    @GetMapping("/hero")
+    public org.springframework.http.ResponseEntity<byte[]> hero() {
+        return service.hero()
+                .map(l -> org.springframework.http.ResponseEntity.ok()
+                        .contentType(org.springframework.http.MediaType.parseMediaType(l.type()))
+                        .cacheControl(org.springframework.http.CacheControl.maxAge(java.time.Duration.ofHours(1)).cachePublic())
+                        .body(l.data()))
+                .orElseGet(() -> org.springframework.http.ResponseEntity.notFound().build());
+    }
+
     @GetMapping("/favicon")
     public org.springframework.http.ResponseEntity<byte[]> favicon() {
         return service.favicon()
@@ -112,7 +136,7 @@ public class PublicController {
     }
 
     @GetMapping("/categories")
-    public List<PublicDtos.Option> categories() {
+    public List<PublicDtos.Category> categories() {
         return service.categories();
     }
 

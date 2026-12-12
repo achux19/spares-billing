@@ -28,6 +28,7 @@ public class SeoService {
     private final FeatureService featureService;
     private final PublicSiteService siteService;
     private final EntityManager em;
+    private final WebsiteContentRepository contentRepository;
 
     @Value("${app.public-site.base-domain:achux.in}")
     private String baseDomain;
@@ -44,8 +45,11 @@ public class SeoService {
         String origin = origin();
         StringBuilder sb = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n"
                 + "<urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n");
-        for (String path : List.of("/", "/products", "/about", "/documents", "/contact")) {
+        for (String path : List.of("/", "/products", "/what-we-do", "/about", "/documents", "/contact")) {
             sb.append("<url><loc>").append(origin).append(path).append("</loc></url>\n");
+        }
+        if (contentRepository.findByContentKey("hose.enabled").map(c -> "true".equals(c.getContentValue())).orElse(false)) {
+            sb.append("<url><loc>").append(origin).append("/hose-crimping</loc></url>\n");
         }
         @SuppressWarnings("unchecked")
         List<Long> ids = em.createQuery("select p.id from Product p where p.active = true and p.showOnWebsite = true order by p.id")

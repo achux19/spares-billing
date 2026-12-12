@@ -5,6 +5,7 @@ import type { WebsiteSettings } from '../../api/types'
 import WebsiteForm from './WebsiteForm'
 import BulkPhotos from './BulkPhotos'
 import SiteLogoCard from './SiteLogoCard'
+import HeroPhotoCard from './HeroPhotoCard'
 import WebsiteDocuments from './WebsiteDocuments'
 
 export default function WebsiteCard() {
@@ -22,6 +23,7 @@ export default function WebsiteCard() {
           onSaved={(s) => qc.setQueryData(['website-settings'], s)} />
       )}
       <SiteLogoCard />
+      <HeroPhotoCard />
       <BulkPhotos />
       <WebsiteDocuments />
     </Box>
