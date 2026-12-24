@@ -107,6 +107,10 @@ export default function LedgerDialog({ customer, onClose }: { customer: Customer
                 </TableRow>
               </TableHead>
               <TableBody>
+                <TableRow sx={{ bgcolor: 'action.hover' }}>
+                  <TableCell colSpan={6}><b>Opening balance{from ? ` (before ${from})` : ''}</b></TableCell>
+                  <TableCell align="right"><b>{inr(data.openingBalance)}</b></TableCell>
+                </TableRow>
                 {data.entries.map((e, i) => (
                   <TableRow key={i}>
                     <TableCell>{e.date}</TableCell>

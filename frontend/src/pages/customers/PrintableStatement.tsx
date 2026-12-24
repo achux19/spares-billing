@@ -14,7 +14,7 @@ export default function PrintableStatement({ data, customer, shop, from, to }: {
   const period = from || to
     ? `${from ? fmtDate(from) : 'Beginning'} to ${to ? fmtDate(to) : fmtDate(new Date().toISOString().slice(0, 10))}`
     : 'All transactions'
-  const bal = (v: number) => (v < 0 ? `${inr(-v)} Cr` : v > 0 ? `${inr(v)} Dr` : inr(0))
+  const bal = (v: number) => (v < 0 ? `${inr(-v)} Advance` : v > 0 ? `${inr(v)} Owes` : inr(0))
   const close = data.closingBalance
 
   return (
@@ -75,10 +75,9 @@ export default function PrintableStatement({ data, customer, shop, from, to }: {
       </table>
 
       <div style={{ marginTop: 12, fontSize: 14, fontWeight: 700, textAlign: 'right' }}>
-        {close > 0 ? `Balance due from you: ${inr(close)}`
-          : close < 0 ? `Advance with us (credit): ${inr(-close)}` : 'Nothing outstanding'}
+        {close > 0 ? `Amount to be paid: ${inr(close)}`
+          : close < 0 ? `Advance paid by you: ${inr(-close)}` : 'Nothing outstanding'}
       </div>
-      <div style={{ marginTop: 4, textAlign: 'right', fontSize: 11 }}>Dr = amount to be paid by customer, Cr = advance / credit.</div>
     </div>
   )
 }
