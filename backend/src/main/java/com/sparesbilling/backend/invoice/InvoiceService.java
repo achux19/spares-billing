@@ -61,11 +61,22 @@ public class InvoiceService {
     @Value("${app.billing.staff-max-discount-percent:10}")
     private BigDecimal staffMaxDiscountPercent;
 
+    private static final com.sparesbilling.backend.common.ListSort<Invoice> SORT = new com.sparesbilling.backend.common.ListSort<Invoice>(
+            Sort.by(Sort.Direction.DESC, "invoiceDate").and(Sort.by(Sort.Direction.DESC, "id")))
+            .text("invoiceNo", "invoiceNo").value("date", "invoiceDate").value("total", "grandTotal")
+            .value("paid", "paidAmount").value("status", "status")
+            .calc("customer", (r, q, cb) -> cb.coalesce(
+                    com.sparesbilling.backend.common.ListSort.nameOf(r, q, cb, "customerId", Customer.class, "name"), cb.lower(r.<String>get("walkInName"))))
+            .calc("due", (r, q, cb) -> cb.<BigDecimal>selectCase()
+                    .when(cb.equal(r.get("status"), InvoiceStatus.CANCELLED), BigDecimal.ZERO)
+                    .otherwise(cb.diff(cb.diff(r.<BigDecimal>get("grandTotal"), r.<BigDecimal>get("creditedAmount")),
+                            r.<BigDecimal>get("paidAmount"))));
+
     // ---------- reads ----------
 
     @Transactional(readOnly = true)
     public PageResponse<InvoiceSummary> search(String q, Long customerId, LocalDate from, LocalDate to,
-                                               InvoiceStatus status, int page, int size) {
+                                               InvoiceStatus status, int page, int size, String sort) {
         Specification<Invoice> spec = (root, query, cb) -> {
             List<Predicate> ps = new ArrayList<>();
             if (q != null && !q.isBlank()) {
@@ -88,9 +99,8 @@ public class InvoiceService {
             if (status != null) ps.add(cb.equal(root.get("status"), status));
             return cb.and(ps.toArray(new Predicate[0]));
         };
-        PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
-                Sort.by(Sort.Direction.DESC, "invoiceDate").and(Sort.by(Sort.Direction.DESC, "id")));
-        Page<Invoice> result = invoiceRepository.findAll(spec, pageable);
+        PageRequest pageable = SORT.page(page, size, sort);
+        Page<Invoice> result = invoiceRepository.findAll(SORT.apply(spec, sort), pageable);
 
         Set<Long> ids = result.getContent().stream().map(Invoice::getCustomerId)
                 .filter(Objects::nonNull).collect(Collectors.toSet());

@@ -43,11 +43,16 @@ public class QuotationService {
     @Value("${app.billing.staff-max-discount-percent:10}")
     private BigDecimal staffMaxDiscountPercent;
 
+    private static final com.sparesbilling.backend.common.ListSort<Quotation> SORT = new com.sparesbilling.backend.common.ListSort<Quotation>(
+            Sort.by(Sort.Direction.DESC, "quotationDate").and(Sort.by(Sort.Direction.DESC, "id")))
+            .text("quotationNo", "quotationNo").value("date", "quotationDate").text("buyer", "buyerName")
+            .value("validUntil", "validUntil").value("total", "grandTotal").value("status", "status");
+
     // ---------- reads ----------
 
     @Transactional(readOnly = true)
     public PageResponse<QuotationSummary> search(String q, QuotationStatus status, LocalDate from, LocalDate to,
-                                                 int page, int size) {
+                                                 int page, int size, String sort) {
         Specification<Quotation> spec = (root, query, cb) -> {
             List<Predicate> ps = new ArrayList<>();
             if (q != null && !q.isBlank()) {
@@ -61,9 +66,8 @@ public class QuotationService {
             if (to != null) ps.add(cb.lessThanOrEqualTo(root.<LocalDate>get("quotationDate"), to));
             return cb.and(ps.toArray(new Predicate[0]));
         };
-        PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
-                Sort.by(Sort.Direction.DESC, "quotationDate").and(Sort.by(Sort.Direction.DESC, "id")));
-        return PageResponse.from(quotationRepository.findAll(spec, pageable).map(x ->
+        PageRequest pageable = SORT.page(page, size, sort);
+        return PageResponse.from(quotationRepository.findAll(SORT.apply(spec, sort), pageable).map(x ->
                 new QuotationSummary(x.getId(), x.getQuotationNo(), x.getQuotationDate(), x.getValidUntil(),
                         x.getBuyerName(), x.getGrandTotal(), x.getStatus().name(), x.getRevision())));
     }

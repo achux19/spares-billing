@@ -18,6 +18,7 @@ import ProductFormDialog from './ProductFormDialog'
 import StockAdjustDialog from './StockAdjustDialog'
 import { useSearchParams } from 'react-router-dom' 
 import NameManagerDialog from './NameManagerDialog'
+import { SortCell, useSort } from '../../components/SortCell'
 
 export default function ProductsPage() {
   const { isOwner } = useAuth()
@@ -29,6 +30,7 @@ export default function ProductsPage() {
   const [includeInactive, setIncludeInactive] = useState(false)
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(20)
+  const sortState = useSort(() => setPage(0))
   const [formFor, setFormFor] = useState<Product | 'new' | null>(null)
   const [adjusting, setAdjusting] = useState<Product | null>(null)
   const [actionError, setActionError] = useState('')
@@ -42,7 +44,7 @@ export default function ProductsPage() {
   const categories = useQuery({ queryKey: ['categories'], queryFn: async () => (await api.get<NameItem[]>('/categories')).data })
 
   const products = useQuery({
-    queryKey: ['products', q, brandId, categoryId, includeInactive, page, size,lowOnly],
+    queryKey: ['products', q, brandId, categoryId, includeInactive, page, size,lowOnly, sortState.param],
     queryFn: async () =>
       (await api.get<PageResponse<Product>>('/products', {
         params: {
@@ -53,6 +55,7 @@ export default function ProductsPage() {
           lowStock: lowOnly || undefined,
           page,
           size,
+          sort: sortState.param,
         },
       })).data,
     placeholderData: keepPreviousData,
@@ -107,16 +110,16 @@ export default function ProductsPage() {
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell>Part no.</TableCell>
-              <TableCell>Name</TableCell>
-              <TableCell>Brand</TableCell>
-              <TableCell>Category</TableCell>
-              <TableCell>Vehicles</TableCell>
-              <TableCell align="right">Stock</TableCell>
-              <TableCell>Rack</TableCell>
-              <TableCell align="right">MRP</TableCell>
-              <TableCell align="right">Selling</TableCell>
-              {isOwner && <TableCell align="right">Purchase</TableCell>}
+              <SortCell k="partNumber" s={sortState}>Part no.</SortCell>
+              <SortCell k="name" s={sortState}>Name</SortCell>
+              <SortCell k="brand" s={sortState}>Brand</SortCell>
+              <SortCell k="category" s={sortState}>Category</SortCell>
+              <SortCell k="vehicles" s={sortState}>Vehicles</SortCell>
+              <SortCell k="stock" s={sortState} align="right">Stock</SortCell>
+              <SortCell k="rack" s={sortState}>Rack</SortCell>
+              <SortCell k="mrp" s={sortState} align="right">MRP</SortCell>
+              <SortCell k="selling" s={sortState} align="right">Selling</SortCell>
+              {isOwner && <SortCell k="purchase" s={sortState} align="right">Purchase</SortCell>}
               {isOwner && <TableCell align="right">Actions</TableCell>}
             </TableRow>
           </TableHead>

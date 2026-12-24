@@ -12,6 +12,7 @@ import { api, errorMessage } from '../../api/client'
 import { inr, type PageResponse, type StateItem, type Supplier, type SupplierDue } from '../../api/types'
 import { useDebounce } from '../../hooks/useDebounce'
 import SupplierFormDialog from './SupplierFormDialog'
+import { SortCell, useSort } from '../../components/SortCell'
 
 export default function SuppliersPage() {
   const qc = useQueryClient()
@@ -19,6 +20,7 @@ export default function SuppliersPage() {
   const [includeInactive, setIncludeInactive] = useState(false)
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(20)
+  const sortState = useSort(() => setPage(0))
   const [formFor, setFormFor] = useState<Supplier | 'new' | null>(null)
   const [actionError, setActionError] = useState('')
   const q = useDebounce(search.trim())
@@ -28,9 +30,9 @@ export default function SuppliersPage() {
     queryFn: async () => (await api.get<StateItem[]>('/states')).data,
   })
   const suppliers = useQuery({
-    queryKey: ['suppliers', q, includeInactive, page, size],
+    queryKey: ['suppliers', q, includeInactive, page, size, sortState.param],
     queryFn: async () =>
-      (await api.get<PageResponse<Supplier>>('/suppliers', { params: { q: q || undefined, includeInactive, page, size } })).data,
+      (await api.get<PageResponse<Supplier>>('/suppliers', { params: { q: q || undefined, includeInactive, page, size, sort: sortState.param } })).data,
     placeholderData: keepPreviousData,
   })
   const dues = useQuery({
@@ -70,7 +72,7 @@ export default function SuppliersPage() {
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell>Name</TableCell><TableCell>Phone</TableCell><TableCell>GSTIN</TableCell>
+              <SortCell k="name" s={sortState}>Name</SortCell><SortCell k="phone" s={sortState}>Phone</SortCell><SortCell k="gstin" s={sortState}>GSTIN</SortCell>
               <TableCell>State</TableCell><TableCell align="right">You owe</TableCell>
               <TableCell align="right">Actions</TableCell>
             </TableRow>

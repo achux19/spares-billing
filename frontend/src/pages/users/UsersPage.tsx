@@ -7,6 +7,7 @@ import {
 import { api, errorMessage } from '../../api/client'
 import type { AppUser } from '../../api/types'
 import { splitServerMessage } from '../../utils/formErrors'
+import { SortCell, useLocalSort } from '../../components/SortCell'
 
 type FieldKey = 'username' | 'password' | 'fullName'
 const FIELDS: FieldKey[] = ['username', 'password', 'fullName']
@@ -21,6 +22,9 @@ export default function UsersPage() {
   const users = useQuery({
     queryKey: ['users'],
     queryFn: async () => (await api.get<AppUser[]>('/users')).data,
+  })
+  const { rows: userRows, s: sortState } = useLocalSort(users.data ?? [], {
+    username: (u) => u.username, name: (u) => u.fullName, role: (u) => u.role, status: (u) => (u.active ? 'Active' : 'Deactivated'),
   })
   const refresh = () => qc.invalidateQueries({ queryKey: ['users'] })
 
@@ -39,12 +43,12 @@ export default function UsersPage() {
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell>Username</TableCell><TableCell>Name</TableCell><TableCell>Role</TableCell>
-              <TableCell>Status</TableCell><TableCell align="right">Actions</TableCell>
+              <SortCell k="username" s={sortState}>Username</SortCell><SortCell k="name" s={sortState}>Name</SortCell><SortCell k="role" s={sortState}>Role</SortCell>
+              <SortCell k="status" s={sortState}>Status</SortCell><TableCell align="right">Actions</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
-            {users.data?.map((u) => (
+            {userRows.map((u) => (
               <TableRow key={u.id} sx={{ opacity: u.active ? 1 : 0.5 }}>
                 <TableCell sx={{ fontWeight: 600 }}>{u.username}</TableCell>
                 <TableCell>{u.fullName}</TableCell>

@@ -223,7 +223,7 @@ public class CreditNoteService {
 
     @Transactional(readOnly = true)
     public PageResponse<CreditNoteSummary> search(String q, Long invoiceId, Long customerId,
-                                                  LocalDate from, LocalDate to, int page, int size) {
+                                                  LocalDate from, LocalDate to, int page, int size, String sort) {
         Specification<CreditNote> spec = (root, query, cb) -> {
             List<Predicate> ps = new ArrayList<>();
             if (q != null && !q.isBlank()) {
@@ -248,9 +248,8 @@ public class CreditNoteService {
             if (to != null) ps.add(cb.lessThanOrEqualTo(root.<LocalDate>get("creditNoteDate"), to));
             return cb.and(ps.toArray(new Predicate[0]));
         };
-        PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
-                Sort.by(Sort.Direction.DESC, "creditNoteDate").and(Sort.by(Sort.Direction.DESC, "id")));
-        Page<CreditNote> result = creditNoteRepository.findAll(spec, pageable);
+        PageRequest pageable = SORT.page(page, size, sort);
+        Page<CreditNote> result = creditNoteRepository.findAll(SORT.apply(spec, sort), pageable);
 
         Set<Long> invoiceIds = result.getContent().stream().map(CreditNote::getInvoiceId).collect(Collectors.toSet());
         Set<Long> customerIds = result.getContent().stream().map(CreditNote::getCustomerId)
@@ -265,6 +264,13 @@ public class CreditNoteService {
                 c.getCustomerId() == null ? "Walk-in" : names.get(c.getCustomerId()),
                 c.getGrandTotal(), c.getRefundAmount())));
     }
+
+    private static final com.sparesbilling.backend.common.ListSort<CreditNote> SORT = new com.sparesbilling.backend.common.ListSort<CreditNote>(
+            Sort.by(Sort.Direction.DESC, "creditNoteDate").and(Sort.by(Sort.Direction.DESC, "id")))
+            .text("creditNoteNo", "creditNoteNo").value("date", "creditNoteDate")
+            .lookup("invoiceNo", "invoiceId", Invoice.class, "invoiceNo")
+            .lookup("customer", "customerId", Customer.class, "name")
+            .value("total", "grandTotal").value("refunded", "refundAmount");
 
     // ---------- helpers ----------
 

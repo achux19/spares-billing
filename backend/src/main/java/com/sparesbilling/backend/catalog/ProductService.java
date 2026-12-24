@@ -29,16 +29,25 @@ public class ProductService {
     private final StockMovementRepository movementRepository;
     private final CurrentUser currentUser;
 
+    private static final com.sparesbilling.backend.common.ListSort<Product> SORT = new com.sparesbilling.backend.common.ListSort<Product>(Sort.by("partNumber").ascending())
+            .text("partNumber", "partNumber").text("name", "name").text("vehicles", "vehicleCompatibility")
+            .text("rack", "rackLocation").value("stock", "stockQty").value("mrp", "mrp")
+            .value("selling", "sellingPrice").value("purchase", "purchasePrice")
+            .calc("brand", (r, q, cb) -> cb.lower(r.join("brand", JoinType.LEFT).<String>get("name")))
+            .calc("category", (r, q, cb) -> cb.lower(r.join("category", JoinType.LEFT).<String>get("name")));
+
     @Transactional(readOnly = true)
     public PageResponse<ProductResponse> search(String q, Long categoryId, Long brandId,
                                                 boolean includeInactive, int page, int size) {
-        return search(q, categoryId, brandId, includeInactive, false, page, size);
+        return search(q, categoryId, brandId, includeInactive, false, page, size, null);
     }
 
     @Transactional(readOnly = true)
     public PageResponse<ProductResponse> search(String q, Long categoryId, Long brandId,
                                                 boolean includeInactive, boolean lowStockOnly,
-                                                int page, int size) {
+                                                int page, int size, String sort) {
+        // staff may not sort by the purchase price (they cannot see it)
+        String sortKey = (sort != null && sort.startsWith("purchase") && !currentUser.isOwner()) ? null : sort;
         Specification<Product> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
             if (!includeInactive) {
@@ -68,10 +77,11 @@ public class ProductService {
             return cb.and(predicates.toArray(new Predicate[0]));
         };
 
-        PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
+        PageRequest pageable = SORT.knows(sortKey) ? SORT.page(page, size, sortKey)
+                : PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
                 lowStockOnly ? Sort.by("stockQty").ascending().and(Sort.by("partNumber").ascending())
                         : Sort.by("partNumber").ascending());
-        return PageResponse.from(productRepository.findAll(spec, pageable).map(this::toResponse));
+        return PageResponse.from(productRepository.findAll(SORT.apply(spec, sortKey), pageable).map(this::toResponse));
     }
 
     /** Used by the product form when the user leaves the part-number box. */

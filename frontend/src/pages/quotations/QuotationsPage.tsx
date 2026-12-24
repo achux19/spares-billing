@@ -12,6 +12,7 @@ import { useDebounce } from '../../hooks/useDebounce'
 import { todayIST } from '../../utils/dates'
 import { fmtDate } from '../../utils/format'
 import QuotationDialog from './QuotationDialog'
+import { SortCell, useSort } from '../../components/SortCell'
 
 export default function QuotationsPage() {
   const navigate = useNavigate()
@@ -22,15 +23,16 @@ export default function QuotationsPage() {
   const [to, setTo] = useState('')
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(20)
+  const sortState = useSort(() => setPage(0))
   const q = useDebounce(search.trim())
   const openId = params.get('open') ? Number(params.get('open')) : null
   const today = todayIST()
 
   const list = useQuery({
-    queryKey: ['quotations', q, status, from, to, page, size],
+    queryKey: ['quotations', q, status, from, to, page, size, sortState.param],
     queryFn: async () =>
       (await api.get<PageResponse<QuotationSummary>>('/quotations', {
-        params: { q: q || undefined, status: status || undefined, from: from || undefined, to: to || undefined, page, size },
+        params: { q: q || undefined, status: status || undefined, from: from || undefined, to: to || undefined, page, size, sort: sortState.param },
       })).data,
     placeholderData: keepPreviousData,
   })
@@ -68,8 +70,8 @@ export default function QuotationsPage() {
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell>Quotation</TableCell><TableCell>Date</TableCell><TableCell>Buyer</TableCell>
-              <TableCell>Valid until</TableCell><TableCell align="right">Total</TableCell><TableCell>Status</TableCell>
+              <SortCell k="quotationNo" s={sortState}>Quotation</SortCell><SortCell k="date" s={sortState}>Date</SortCell><SortCell k="buyer" s={sortState}>Buyer</SortCell>
+              <SortCell k="validUntil" s={sortState}>Valid until</SortCell><SortCell k="total" s={sortState} align="right">Total</SortCell><SortCell k="status" s={sortState}>Status</SortCell>
             </TableRow>
           </TableHead>
           <TableBody>

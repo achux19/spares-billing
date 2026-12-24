@@ -25,8 +25,9 @@ public class InvoiceController {
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
             @RequestParam(required = false) InvoiceStatus status,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return invoiceService.search(q, customerId, from, to, status, page, size);
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String sort) {
+        return invoiceService.search(q, customerId, from, to, status, page, size, sort);
     }
 
     @GetMapping("/{id}")

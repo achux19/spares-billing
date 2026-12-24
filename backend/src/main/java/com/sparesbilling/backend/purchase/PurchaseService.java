@@ -39,11 +39,20 @@ public class PurchaseService {
     private final com.sparesbilling.backend.catalog.ProductPriceService priceService;
     private final CurrentUser currentUser;
 
+    private static final com.sparesbilling.backend.common.ListSort<Purchase> SORT = new com.sparesbilling.backend.common.ListSort<Purchase>(
+            Sort.by(Sort.Direction.DESC, "purchaseDate").and(Sort.by(Sort.Direction.DESC, "id")))
+            .value("date", "purchaseDate").text("supplierInvoice", "supplierInvoiceNo")
+            .lookup("supplier", "supplierId", com.sparesbilling.backend.supplier.Supplier.class, "name")
+            .value("total", "totalAmount").value("paid", "paidAmount").value("status", "status")
+            .calc("due", (r, q, cb) -> cb.<BigDecimal>selectCase()
+                    .when(cb.equal(r.get("status"), PurchaseStatus.CANCELLED), BigDecimal.ZERO)
+                    .otherwise(cb.diff(r.<BigDecimal>get("totalAmount"), r.<BigDecimal>get("paidAmount"))));
+
     // ---------- reads ----------
 
     @Transactional(readOnly = true)
     public PageResponse<PurchaseSummary> search(Long supplierId, LocalDate from, LocalDate to,
-                                                int page, int size) {
+                                                int page, int size, String sort) {
         Specification<Purchase> spec = (root, query, cb) -> {
             List<Predicate> ps = new ArrayList<>();
             if (supplierId != null) ps.add(cb.equal(root.get("supplierId"), supplierId));
@@ -51,9 +60,8 @@ public class PurchaseService {
             if (to != null) ps.add(cb.lessThanOrEqualTo(root.<LocalDate>get("purchaseDate"), to));
             return cb.and(ps.toArray(new Predicate[0]));
         };
-        PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
-                Sort.by(Sort.Direction.DESC, "purchaseDate").and(Sort.by(Sort.Direction.DESC, "id")));
-        Page<Purchase> result = purchaseRepository.findAll(spec, pageable);
+        PageRequest pageable = SORT.page(page, size, sort);
+        Page<Purchase> result = purchaseRepository.findAll(SORT.apply(spec, sort), pageable);
 
         Set<Long> ids = result.getContent().stream().map(Purchase::getSupplierId).collect(Collectors.toSet());
         Map<Long, String> names = supplierNames(ids);

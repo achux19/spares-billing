@@ -10,6 +10,7 @@ import { inr, type PageResponse, type PurchaseSummary, type Supplier, type Suppl
 import { fmtDate } from '../../utils/format'
 import PurchaseDialog from './PurchaseDialog'
 import SupplierPicker from './SupplierPicker'
+import { SortCell, useSort } from '../../components/SortCell'
 
 export default function PurchasesPage() {
   const navigate = useNavigate()
@@ -18,13 +19,14 @@ export default function PurchasesPage() {
   const [to, setTo] = useState('')
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(20)
+  const sortState = useSort(() => setPage(0))
   const [openId, setOpenId] = useState<number | null>(null)
 
   const list = useQuery({
-    queryKey: ['purchases', supplier?.id, from, to, page, size],
+    queryKey: ['purchases', supplier?.id, from, to, page, size, sortState.param],
     queryFn: async () =>
       (await api.get<PageResponse<PurchaseSummary>>('/purchases', {
-        params: { supplierId: supplier?.id, from: from || undefined, to: to || undefined, page, size },
+        params: { supplierId: supplier?.id, from: from || undefined, to: to || undefined, page, size, sort: sortState.param },
       })).data,
     placeholderData: keepPreviousData,
   })
@@ -65,9 +67,9 @@ export default function PurchasesPage() {
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell>Date</TableCell><TableCell>Supplier</TableCell><TableCell>Supplier invoice</TableCell>
-              <TableCell align="right">Total</TableCell><TableCell align="right">Paid</TableCell>
-              <TableCell align="right">Due</TableCell><TableCell>Status</TableCell>
+              <SortCell k="date" s={sortState}>Date</SortCell><SortCell k="supplier" s={sortState}>Supplier</SortCell><SortCell k="supplierInvoice" s={sortState}>Supplier invoice</SortCell>
+              <SortCell k="total" s={sortState} align="right">Total</SortCell><SortCell k="paid" s={sortState} align="right">Paid</SortCell>
+              <SortCell k="due" s={sortState} align="right">Due</SortCell><SortCell k="status" s={sortState}>Status</SortCell>
             </TableRow>
           </TableHead>
           <TableBody>

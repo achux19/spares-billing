@@ -23,8 +23,9 @@ public class LedgerController {
     public LedgerResponse ledger(
             @PathVariable Long id,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
-        return ledgerService.statement(id, from, to);
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+            @RequestParam(defaultValue = "false") boolean hideCancelled) {
+        return ledgerService.statement(id, from, to, hideCancelled);
     }
 
     @GetMapping("/ledger/dues")

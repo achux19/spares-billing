@@ -11,6 +11,7 @@ import type { EnquirySummary, PageResponse } from '../../api/types'
 import { useDebounce } from '../../hooks/useDebounce'
 import { fmtDate } from '../../utils/format'
 import EnquiryPrintHost from './EnquiryPrintHost'
+import { SortCell, useSort } from '../../components/SortCell'
 
 export default function EnquiriesPage() {
   const navigate = useNavigate()
@@ -19,13 +20,14 @@ export default function EnquiriesPage() {
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(20)
+  const sortState = useSort(() => setPage(0))
   const [printId, setPrintId] = useState<number | null>(params.get('print') ? Number(params.get('print')) : null)
   const q = useDebounce(search.trim())
 
   const list = useQuery({
-    queryKey: ['enquiries', q, page, size],
+    queryKey: ['enquiries', q, page, size, sortState.param],
     queryFn: async () =>
-      (await api.get<PageResponse<EnquirySummary>>('/enquiries', { params: { q: q || undefined, page, size } })).data,
+      (await api.get<PageResponse<EnquirySummary>>('/enquiries', { params: { q: q || undefined, page, size, sort: sortState.param } })).data,
     placeholderData: keepPreviousData,
   })
   const rows = list.data?.content ?? []
@@ -54,7 +56,7 @@ export default function EnquiriesPage() {
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell>Enquiry</TableCell><TableCell>Date</TableCell><TableCell>Supplier</TableCell>
+              <SortCell k="enquiryNo" s={sortState}>Enquiry</SortCell><SortCell k="date" s={sortState}>Date</SortCell><SortCell k="supplier" s={sortState}>Supplier</SortCell>
               <TableCell align="right">Items</TableCell><TableCell align="right">Actions</TableCell>
             </TableRow>
           </TableHead>

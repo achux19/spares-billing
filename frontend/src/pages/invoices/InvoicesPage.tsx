@@ -10,6 +10,7 @@ import { inr, type InvoiceSummary, type PageResponse } from '../../api/types'
 import { useDebounce } from '../../hooks/useDebounce'
 import { fmtDate } from '../../utils/format'
 import InvoiceDialog from './InvoiceDialog'
+import { SortCell, useSort } from '../../components/SortCell'
 
 export default function InvoicesPage() {
   const [search, setSearch] = useState('')
@@ -18,14 +19,15 @@ export default function InvoicesPage() {
   const [to, setTo] = useState('')
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(20)
+  const sortState = useSort(() => setPage(0))
   const [openId, setOpenId] = useState<number | null>(null)
   const q = useDebounce(search.trim())
 
   const invoices = useQuery({
-    queryKey: ['invoices', q, status, from, to, page, size],
+    queryKey: ['invoices', q, status, from, to, page, size, sortState.param],
     queryFn: async () =>
       (await api.get<PageResponse<InvoiceSummary>>('/invoices', {
-        params: { q: q || undefined, status: status || undefined, from: from || undefined, to: to || undefined, page, size },
+        params: { q: q || undefined, status: status || undefined, from: from || undefined, to: to || undefined, page, size, sort: sortState.param },
       })).data,
     placeholderData: keepPreviousData,
   })
@@ -61,13 +63,13 @@ export default function InvoicesPage() {
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell>Invoice</TableCell>
-              <TableCell>Date</TableCell>
-              <TableCell>Customer</TableCell>
-              <TableCell align="right">Total</TableCell>
-              <TableCell align="right">Paid</TableCell>
-              <TableCell align="right">Due</TableCell>
-              <TableCell>Status</TableCell>
+              <SortCell k="invoiceNo" s={sortState}>Invoice</SortCell>
+              <SortCell k="date" s={sortState}>Date</SortCell>
+              <SortCell k="customer" s={sortState}>Customer</SortCell>
+              <SortCell k="total" s={sortState} align="right">Total</SortCell>
+              <SortCell k="paid" s={sortState} align="right">Paid</SortCell>
+              <SortCell k="due" s={sortState} align="right">Due</SortCell>
+              <SortCell k="status" s={sortState}>Status</SortCell>
             </TableRow>
           </TableHead>
           <TableBody>

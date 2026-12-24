@@ -25,8 +25,9 @@ public class ProductController {
             @RequestParam(defaultValue = "false") boolean includeInactive,
             @RequestParam(defaultValue = "false") boolean lowStock,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return productService.search(q, categoryId, brandId, includeInactive, lowStock, page, size);
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String sort) {
+        return productService.search(q, categoryId, brandId, includeInactive, lowStock, page, size, sort);
     }
 
     @GetMapping("/low-stock")

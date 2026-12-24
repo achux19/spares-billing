@@ -953,4 +953,27 @@ class TenantIsolationTest {
         assertFalse(call("GET", "/api/website-catalogue/data?products=true", owner1Tok, null).body().contains("Second Shop"), "shop1 must not see shop2");
         expect(401, call("GET", "/api/website-catalogue/data", null, null), "catalogue needs a login");
     }
+
+    @Test @Order(26)
+    void everyListCanBeSortedByEveryColumn() {
+        String[][] lists = {
+            {"/api/products", "partNumber,name,vehicles,rack,stock,mrp,selling,purchase,brand,category"},
+            {"/api/customers", "name,phone,gstin,creditLimit"},
+            {"/api/suppliers", "name,phone,gstin"},
+            {"/api/invoices", "invoiceNo,date,customer,total,paid,due,status"},
+            {"/api/credit-notes", "creditNoteNo,date,invoiceNo,customer,total,refunded"},
+            {"/api/purchases", "date,supplier,supplierInvoice,total,paid,due,status"},
+            {"/api/payments", "date,customer,appliedTo,amount,method,reference,status"},
+            {"/api/quotations", "quotationNo,date,buyer,validUntil,total,status"},
+            {"/api/enquiries", "enquiryNo,date,supplier"},
+        };
+        for (String[] l : lists) {
+            for (String key : l[1].split(",")) {
+                for (String dir : new String[] {"asc", "desc"}) {
+                    expect(200, call("GET", l[0] + "?size=5&sort=" + key + "," + dir, owner1Tok, null), l[0] + " sort " + key + " " + dir);
+                }
+            }
+            expect(200, call("GET", l[0] + "?size=5&sort=nonsense,asc", owner1Tok, null), l[0] + " unknown sort key is ignored");
+        }
+    }
 }

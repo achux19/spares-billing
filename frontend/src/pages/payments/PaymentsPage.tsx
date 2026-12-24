@@ -5,9 +5,10 @@ import {
   TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, TextField, Typography,
 } from '@mui/material'
 import { api, errorMessage } from '../../api/client'
-import { inr, type CollectionSummary, type PageResponse, type PaymentRow } from '../../api/types'
+import { inr, type CollectionSummary, type Customer, type PageResponse, type PaymentRow } from '../../api/types'
 import { useAuth } from '../../auth/AuthContext'
 import { fmtDate } from '../../utils/format'
+import CustomerPicker from '../billing/CustomerPicker'
 import ReceivePaymentCard from './ReceivePaymentCard'
 
 const todayIST = () => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
@@ -17,6 +18,7 @@ export default function PaymentsPage() {
   const qc = useQueryClient()
   const [from, setFrom] = useState(todayIST())
   const [to, setTo] = useState(todayIST())
+  const [filterCustomer, setFilterCustomer] = useState<Customer | null>(null)
   const [method, setMethod] = useState('')
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(0)
@@ -26,11 +28,11 @@ export default function PaymentsPage() {
   const [reverseError, setReverseError] = useState('')
 
   const list = useQuery({
-    queryKey: ['payments', from, to, method, status, page, size],
+    queryKey: ['payments', from, to, filterCustomer?.id, method, status, page, size],
     enabled: isOwner,
     queryFn: async () =>
       (await api.get<PageResponse<PaymentRow>>('/payments', {
-        params: { from: from || undefined, to: to || undefined, method: method || undefined, status: status || undefined, page, size },
+        params: { customerId: filterCustomer?.id, from: from || undefined, to: to || undefined, method: method || undefined, status: status || undefined, page, size },
       })).data,
     placeholderData: keepPreviousData,
   })
@@ -54,6 +56,12 @@ export default function PaymentsPage() {
 
   const closeReverse = () => { setReversing(null); setReason(''); setReverseError('') }
   const reset = <T,>(setter: (v: T) => void) => (v: T) => { setter(v); setPage(0) }
+  // picking a customer shows all his payments (dates cleared); clearing goes back to today
+  const pickCustomer = (c: Customer | null) => {
+    setFilterCustomer(c); setPage(0)
+    const d = c ? '' : todayIST()
+    setFrom(d); setTo(d)
+  }
   const rows = list.data?.content ?? []
 
   return (
@@ -64,6 +72,9 @@ export default function PaymentsPage() {
       {isOwner && (
         <>
           <Paper sx={{ p: 2, mb: 2, display: 'flex', gap: 2, flexWrap: 'wrap', alignItems: 'center' }}>
+            <Box sx={{ minWidth: 260 }}>
+              <CustomerPicker value={filterCustomer} onChange={pickCustomer} label="Filter by customer" />
+            </Box>
             <TextField size="small" type="date" label="From" value={from}
               onChange={(e) => reset(setFrom)(e.target.value)} slotProps={{ inputLabel: { shrink: true } }} />
             <TextField size="small" type="date" label="To" value={to}
@@ -82,7 +93,7 @@ export default function PaymentsPage() {
               <MenuItem value="REVERSED">Reversed</MenuItem>
             </TextField>
             <Box sx={{ flexGrow: 1 }} />
-            {summary.data && (
+            {summary.data && !filterCustomer && (
               <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap' }}>
                 {Object.entries(summary.data.byMethod).map(([m, v]) => (
                   <Chip key={m} variant="outlined" label={`${m} ${inr(v)}`} />

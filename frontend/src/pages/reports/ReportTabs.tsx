@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { SortCell, useLocalSort } from '../../components/SortCell'
 import {
   Alert, Box, Button, CircularProgress, MenuItem, Paper, Table, TableBody, TableCell, TableContainer,
   TableHead, TableRow, TextField, Typography,
@@ -37,6 +38,10 @@ export function SalesTab({ from, to }: RangeProps) {
     queryFn: async () => (await api.get<SalesReport>('/reports/sales', { params: { from, to } })).data,
   })
   const s = q.data
+  const days = useLocalSort(s?.days ?? [], {
+    date: (d) => d.date, bills: (d) => d.invoices, discount: (d) => d.discount, taxable: (d) => d.taxable, cgst: (d) => d.cgst,
+    sgst: (d) => d.sgst, igst: (d) => d.igst, roundOff: (d) => d.roundOff, total: (d) => d.grandTotal, paid: (d) => d.paid, due: (d) => d.due,
+  })
 
   return (
     <>
@@ -63,14 +68,14 @@ export function SalesTab({ from, to }: RangeProps) {
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>Date</TableCell><TableCell {...R}>Bills</TableCell><TableCell {...R}>Discount</TableCell>
-                  <TableCell {...R}>Taxable</TableCell><TableCell {...R}>CGST</TableCell><TableCell {...R}>SGST</TableCell>
-                  <TableCell {...R}>IGST</TableCell><TableCell {...R}>Round off</TableCell>
-                  <TableCell {...R}>Total</TableCell><TableCell {...R}>Paid</TableCell><TableCell {...R}>Due</TableCell>
+                  <SortCell k="date" s={days.s}>Date</SortCell><SortCell k="bills" s={days.s} align="right">Bills</SortCell><SortCell k="discount" s={days.s} align="right">Discount</SortCell>
+                  <SortCell k="taxable" s={days.s} align="right">Taxable</SortCell><SortCell k="cgst" s={days.s} align="right">CGST</SortCell><SortCell k="sgst" s={days.s} align="right">SGST</SortCell>
+                  <SortCell k="igst" s={days.s} align="right">IGST</SortCell><SortCell k="roundOff" s={days.s} align="right">Round off</SortCell>
+                  <SortCell k="total" s={days.s} align="right">Total</SortCell><SortCell k="paid" s={days.s} align="right">Paid</SortCell><SortCell k="due" s={days.s} align="right">Due</SortCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {s.days.map((d) => (
+                {days.rows.map((d) => (
                   <TableRow key={d.date} hover>
                     <TableCell>{fmtDate(d.date)}</TableCell><TableCell {...R}>{d.invoices}</TableCell>
                     <TableCell {...R}>{inr(d.discount)}</TableCell><TableCell {...R}>{inr(d.taxable)}</TableCell>
@@ -104,6 +109,9 @@ export function SalesTab({ from, to }: RangeProps) {
 
 // ------------------------------------------------------------------ GST
 function TaxTable({ title, rows, totals }: { title: string; rows: GstSummary['output']; totals: GstSummary['outputTotals'] }) {
+  const sorted = useLocalSort(rows, {
+    rate: (r) => r.rate, taxable: (r) => r.taxable, cgst: (r) => r.cgst, sgst: (r) => r.sgst, igst: (r) => r.igst, totalTax: (r) => r.totalTax,
+  })
   return (
     <Box sx={{ mb: 3 }}>
       <Typography variant="h6" sx={{ mb: 1 }}>{title}</Typography>
@@ -111,12 +119,12 @@ function TaxTable({ title, rows, totals }: { title: string; rows: GstSummary['ou
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell>GST rate</TableCell><TableCell {...R}>Taxable value</TableCell><TableCell {...R}>CGST</TableCell>
-              <TableCell {...R}>SGST</TableCell><TableCell {...R}>IGST</TableCell><TableCell {...R}>Total tax</TableCell>
+              <SortCell k="rate" s={sorted.s}>GST rate</SortCell><SortCell k="taxable" s={sorted.s} align="right">Taxable value</SortCell><SortCell k="cgst" s={sorted.s} align="right">CGST</SortCell>
+              <SortCell k="sgst" s={sorted.s} align="right">SGST</SortCell><SortCell k="igst" s={sorted.s} align="right">IGST</SortCell><SortCell k="totalTax" s={sorted.s} align="right">Total tax</SortCell>
             </TableRow>
           </TableHead>
           <TableBody>
-            {rows.map((r) => (
+            {sorted.rows.map((r) => (
               <TableRow key={r.rate}>
                 <TableCell>{r.rate}%</TableCell><TableCell {...R}>{inr(r.taxable)}</TableCell>
                 <TableCell {...R}>{inr(r.cgst)}</TableCell><TableCell {...R}>{inr(r.sgst)}</TableCell>
@@ -144,6 +152,10 @@ export function GstTab({ from, to }: RangeProps) {
     queryFn: async () => (await api.get<GstSummary>('/reports/gst', { params: { from, to } })).data,
   })
   const g = q.data
+  const hsn = useLocalSort(g?.hsnSales ?? [], {
+    hsn: (h) => h.hsn, rate: (h) => h.rate, qty: (h) => h.quantity, taxable: (h) => h.taxable, cgst: (h) => h.cgst,
+    sgst: (h) => h.sgst, igst: (h) => h.igst, totalTax: (h) => h.totalTax,
+  })
 
   return (
     <>
@@ -178,13 +190,13 @@ export function GstTab({ from, to }: RangeProps) {
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>HSN</TableCell><TableCell {...R}>Rate</TableCell><TableCell {...R}>Qty</TableCell>
-                  <TableCell {...R}>Taxable</TableCell><TableCell {...R}>CGST</TableCell><TableCell {...R}>SGST</TableCell>
-                  <TableCell {...R}>IGST</TableCell><TableCell {...R}>Total tax</TableCell>
+                  <SortCell k="hsn" s={hsn.s}>HSN</SortCell><SortCell k="rate" s={hsn.s} align="right">Rate</SortCell><SortCell k="qty" s={hsn.s} align="right">Qty</SortCell>
+                  <SortCell k="taxable" s={hsn.s} align="right">Taxable</SortCell><SortCell k="cgst" s={hsn.s} align="right">CGST</SortCell><SortCell k="sgst" s={hsn.s} align="right">SGST</SortCell>
+                  <SortCell k="igst" s={hsn.s} align="right">IGST</SortCell><SortCell k="totalTax" s={hsn.s} align="right">Total tax</SortCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {g.hsnSales.map((h, i) => (
+                {hsn.rows.map((h, i) => (
                   <TableRow key={i}>
                     <TableCell>{h.hsn ?? '(none)'}</TableCell><TableCell {...R}>{h.rate}%</TableCell>
                     <TableCell {...R}>{h.quantity}</TableCell><TableCell {...R}>{inr(h.taxable)}</TableCell>
@@ -211,6 +223,13 @@ export function ProfitTab({ from, to }: RangeProps) {
     queryFn: async () => (await api.get<ProfitReport>('/reports/profit', { params: { from, to, limit: 100 } })).data,
   })
   const p = q.data
+  const cats = useLocalSort(p?.categories ?? [], {
+    category: (c) => c.category ?? 'Uncategorised', revenue: (c) => c.revenue, cost: (c) => c.cost, profit: (c) => c.profit, margin: (c) => c.marginPercent,
+  })
+  const prods = useLocalSort(p?.products ?? [], {
+    part: (r) => r.description, category: (r) => r.category, qty: (r) => r.quantity, revenue: (r) => r.revenue, cost: (r) => r.cost,
+    profit: (r) => r.profit, margin: (r) => r.marginPercent,
+  })
 
   return (
     <>
@@ -233,12 +252,12 @@ export function ProfitTab({ from, to }: RangeProps) {
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>Category</TableCell><TableCell {...R}>Revenue</TableCell><TableCell {...R}>Cost</TableCell>
-                  <TableCell {...R}>Profit</TableCell><TableCell {...R}>Margin</TableCell>
+                  <SortCell k="category" s={cats.s}>Category</SortCell><SortCell k="revenue" s={cats.s} align="right">Revenue</SortCell><SortCell k="cost" s={cats.s} align="right">Cost</SortCell>
+                  <SortCell k="profit" s={cats.s} align="right">Profit</SortCell><SortCell k="margin" s={cats.s} align="right">Margin</SortCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {p.categories.map((c, i) => (
+                {cats.rows.map((c, i) => (
                   <TableRow key={i}>
                     <TableCell>{c.category ?? 'Uncategorised'}</TableCell><TableCell {...R}>{inr(c.revenue)}</TableCell>
                     <TableCell {...R}>{inr(c.cost)}</TableCell><TableCell {...R}>{inr(c.profit)}</TableCell>
@@ -264,13 +283,13 @@ export function ProfitTab({ from, to }: RangeProps) {
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>Part</TableCell><TableCell>Category</TableCell><TableCell {...R}>Qty</TableCell>
-                  <TableCell {...R}>Revenue</TableCell><TableCell {...R}>Cost</TableCell>
-                  <TableCell {...R}>Profit</TableCell><TableCell {...R}>Margin</TableCell>
+                  <SortCell k="part" s={prods.s}>Part</SortCell><SortCell k="category" s={prods.s}>Category</SortCell><SortCell k="qty" s={prods.s} align="right">Qty</SortCell>
+                  <SortCell k="revenue" s={prods.s} align="right">Revenue</SortCell><SortCell k="cost" s={prods.s} align="right">Cost</SortCell>
+                  <SortCell k="profit" s={prods.s} align="right">Profit</SortCell><SortCell k="margin" s={prods.s} align="right">Margin</SortCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {p.products.map((r) => (
+                {prods.rows.map((r) => (
                   <TableRow key={r.productId} hover>
                     <TableCell>{r.description}</TableCell><TableCell>{r.category}</TableCell>
                     <TableCell {...R}>{r.quantity}</TableCell><TableCell {...R}>{inr(r.revenue)}</TableCell>
@@ -299,6 +318,12 @@ export function StockTab() {
     queryFn: async () => (await api.get<Product[]>('/products/low-stock')).data,
   })
   const s = q.data
+  const cats = useLocalSort(s?.categories ?? [], {
+    category: (c) => c.category ?? 'Uncategorised', parts: (c) => c.products, units: (c) => c.units, cost: (c) => c.costValue, selling: (c) => c.sellingValue,
+  })
+  const lowRows = useLocalSort(low.data ?? [], {
+    partNumber: (x) => x.partNumber, name: (x) => x.name, brand: (x) => x.brandName, stock: (x) => x.stockQty, min: (x) => x.minStock, rack: (x) => x.rackLocation,
+  })
 
   return (
     <>
@@ -316,12 +341,12 @@ export function StockTab() {
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>Category</TableCell><TableCell {...R}>Parts</TableCell><TableCell {...R}>Units</TableCell>
-                  <TableCell {...R}>Cost value</TableCell><TableCell {...R}>Selling value</TableCell>
+                  <SortCell k="category" s={cats.s}>Category</SortCell><SortCell k="parts" s={cats.s} align="right">Parts</SortCell><SortCell k="units" s={cats.s} align="right">Units</SortCell>
+                  <SortCell k="cost" s={cats.s} align="right">Cost value</SortCell><SortCell k="selling" s={cats.s} align="right">Selling value</SortCell>
                 </TableRow>
               </TableHead>
               <TableBody>
-                {s.categories.map((c, i) => (
+                {cats.rows.map((c, i) => (
                   <TableRow key={i}>
                     <TableCell>{c.category ?? 'Uncategorised'}</TableCell><TableCell {...R}>{c.products}</TableCell>
                     <TableCell {...R}>{c.units}</TableCell><TableCell {...R}>{inr(c.costValue)}</TableCell>
@@ -350,12 +375,12 @@ export function StockTab() {
           <Table size="small">
             <TableHead>
               <TableRow>
-                <TableCell>Part no.</TableCell><TableCell>Name</TableCell><TableCell>Brand</TableCell>
-                <TableCell {...R}>Stock</TableCell><TableCell {...R}>Minimum</TableCell><TableCell>Rack</TableCell>
+                <SortCell k="partNumber" s={lowRows.s}>Part no.</SortCell><SortCell k="name" s={lowRows.s}>Name</SortCell><SortCell k="brand" s={lowRows.s}>Brand</SortCell>
+                <SortCell k="stock" s={lowRows.s} align="right">Stock</SortCell><SortCell k="min" s={lowRows.s} align="right">Minimum</SortCell><SortCell k="rack" s={lowRows.s}>Rack</SortCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {low.data.map((p) => (
+              {lowRows.rows.map((p) => (
                 <TableRow key={p.id} hover>
                   <TableCell sx={{ fontWeight: 600 }}>{p.partNumber}</TableCell><TableCell>{p.name}</TableCell>
                   <TableCell>{p.brandName}</TableCell>
@@ -383,6 +408,8 @@ export function TopTab({ from, to }: RangeProps) {
     queryFn: async () => (await api.get<TopProduct[]>('/reports/top-products', { params: { from, to, by, limit } })).data,
   })
 
+  const top = useLocalSort(q.data ?? [], { part: (r) => r.description, qty: (r) => r.quantity, amount: (r) => r.amount })
+
   return (
     <>
       <Box sx={{ display: 'flex', gap: 2, mb: 2, alignItems: 'center' }}>
@@ -408,12 +435,12 @@ export function TopTab({ from, to }: RangeProps) {
           <Table size="small">
             <TableHead>
               <TableRow>
-                <TableCell>#</TableCell><TableCell>Part</TableCell><TableCell {...R}>Pieces sold</TableCell>
-                <TableCell {...R}>Sales amount</TableCell>
+                <TableCell>#</TableCell><SortCell k="part" s={top.s}>Part</SortCell><SortCell k="qty" s={top.s} align="right">Pieces sold</SortCell>
+                <SortCell k="amount" s={top.s} align="right">Sales amount</SortCell>
               </TableRow>
             </TableHead>
             <TableBody>
-              {q.data.map((r, i) => (
+              {top.rows.map((r, i) => (
                 <TableRow key={r.productId} hover>
                   <TableCell>{i + 1}</TableCell><TableCell>{r.description}</TableCell>
                   <TableCell {...R}>{r.quantity}</TableCell><TableCell {...R}>{inr(r.amount)}</TableCell>

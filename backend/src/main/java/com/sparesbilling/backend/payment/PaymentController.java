@@ -33,8 +33,9 @@ public class PaymentController {
             @RequestParam(required = false) PaymentMethod method,
             @RequestParam(required = false) PaymentStatus status,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return paymentService.search(customerId, from, to, method, status, page, size);
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String sort) {
+        return paymentService.search(customerId, from, to, method, status, page, size, sort);
     }
 
     @GetMapping("/summary")

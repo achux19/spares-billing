@@ -16,8 +16,10 @@ public class SupplierService {
     private final SupplierRepository supplierRepository;
 
     @Transactional(readOnly = true)
-    public PageResponse<SupplierResponse> search(String q, boolean includeInactive, int page, int size) {
-        PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
+    public PageResponse<SupplierResponse> search(String q, boolean includeInactive, int page, int size, String sort) {
+        PageRequest pageable = com.sparesbilling.backend.common.ListSort.simple(page, size, sort,
+                java.util.Map.of("name", "name", "phone", "phone", "gstin", "gstin"),
+                java.util.Map.of(),
                 Sort.by("name").ascending());
         return PageResponse.from(supplierRepository
                 .search(ContactRules.searchPattern(q), includeInactive, pageable)

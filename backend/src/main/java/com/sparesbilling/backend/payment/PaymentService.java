@@ -117,6 +117,13 @@ public class PaymentService {
         return toResponses(List.of(p)).get(0);
     }
 
+    private static final com.sparesbilling.backend.common.ListSort<Payment> SORT = new com.sparesbilling.backend.common.ListSort<Payment>(
+            Sort.by(Sort.Direction.DESC, "paymentDate").and(Sort.by(Sort.Direction.DESC, "id")))
+            .value("date", "paymentDate")
+            .lookup("customer", "customerId", com.sparesbilling.backend.customer.Customer.class, "name")
+            .lookup("appliedTo", "invoiceId", com.sparesbilling.backend.invoice.Invoice.class, "invoiceNo")
+            .value("amount", "amount").value("method", "method").text("reference", "reference").value("status", "status");
+
     // ---------- reads ----------
 
     @Transactional(readOnly = true)
@@ -129,7 +136,7 @@ public class PaymentService {
     @Transactional(readOnly = true)
     public PageResponse<PaymentResponse> search(Long customerId, LocalDate from, LocalDate to,
                                                 PaymentMethod method, PaymentStatus status,
-                                                int page, int size) {
+                                                int page, int size, String sort) {
         Specification<Payment> spec = (root, query, cb) -> {
             List<Predicate> ps = new ArrayList<>();
             if (customerId != null) ps.add(cb.equal(root.get("customerId"), customerId));
@@ -139,9 +146,8 @@ public class PaymentService {
             if (status != null) ps.add(cb.equal(root.get("status"), status));
             return cb.and(ps.toArray(new Predicate[0]));
         };
-        PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
-                Sort.by(Sort.Direction.DESC, "paymentDate").and(Sort.by(Sort.Direction.DESC, "id")));
-        Page<Payment> result = paymentRepository.findAll(spec, pageable);
+        PageRequest pageable = SORT.page(page, size, sort);
+        Page<Payment> result = paymentRepository.findAll(SORT.apply(spec, sort), pageable);
         List<PaymentResponse> rows = toResponses(result.getContent());
         return new PageResponse<>(rows, result.getNumber(), result.getSize(),
                 result.getTotalElements(), result.getTotalPages());

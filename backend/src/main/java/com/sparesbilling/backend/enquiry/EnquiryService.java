@@ -28,8 +28,11 @@ public class EnquiryService {
     private final SupplierRepository supplierRepository;
     private final CurrentUser currentUser;
 
+    private static final com.sparesbilling.backend.common.ListSort<Enquiry> SORT = new com.sparesbilling.backend.common.ListSort<Enquiry>(Sort.by("id").descending())
+            .text("enquiryNo", "enquiryNo").value("date", "enquiryDate").text("supplier", "supplierName");
+
     @Transactional(readOnly = true)
-    public PageResponse<EnquirySummary> search(String q, int page, int size) {
+    public PageResponse<EnquirySummary> search(String q, int page, int size, String sort) {
         Specification<Enquiry> spec = (root, query, cb) -> {
             List<Predicate> ps = new ArrayList<>();
             if (q != null && !q.isBlank()) {
@@ -41,9 +44,8 @@ public class EnquiryService {
             }
             return cb.and(ps.toArray(new Predicate[0]));
         };
-        PageRequest pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
-                Sort.by("id").descending());
-        return PageResponse.from(enquiryRepository.findAll(spec, pageable).map(EnquirySummary::from));
+        PageRequest pageable = SORT.page(page, size, sort);
+        return PageResponse.from(enquiryRepository.findAll(SORT.apply(spec, sort), pageable).map(EnquirySummary::from));
     }
 
     @Transactional(readOnly = true)

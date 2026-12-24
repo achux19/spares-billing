@@ -15,6 +15,7 @@ import { useAuth } from '../../auth/AuthContext'
 import { useDebounce } from '../../hooks/useDebounce'
 import CustomerFormDialog from './CustomerFormDialog'
 import LedgerDialog from './LedgerDialog'
+import { SortCell, useSort } from '../../components/SortCell'
 
 export default function CustomersPage() {
   const { isOwner } = useAuth()
@@ -23,6 +24,7 @@ export default function CustomersPage() {
   const [includeInactive, setIncludeInactive] = useState(false)
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(20)
+  const sortState = useSort(() => setPage(0))
   const [formFor, setFormFor] = useState<Customer | 'new' | null>(null)
   const [ledgerFor, setLedgerFor] = useState<Customer | null>(null)
   const [actionError, setActionError] = useState('')
@@ -35,10 +37,10 @@ export default function CustomersPage() {
   })
 
   const customers = useQuery({
-    queryKey: ['customers', q, includeInactive, page, size],
+    queryKey: ['customers', q, includeInactive, page, size, sortState.param],
     queryFn: async () =>
       (await api.get<PageResponse<Customer>>('/customers', {
-        params: { q: q || undefined, includeInactive, page, size },
+        params: { q: q || undefined, includeInactive, page, size, sort: sortState.param },
       })).data,
     placeholderData: keepPreviousData,
   })
@@ -89,11 +91,11 @@ export default function CustomersPage() {
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell>Name</TableCell>
-              <TableCell>Phone</TableCell>
-              <TableCell>GSTIN</TableCell>
+              <SortCell k="name" s={sortState}>Name</SortCell>
+              <SortCell k="phone" s={sortState}>Phone</SortCell>
+              <SortCell k="gstin" s={sortState}>GSTIN</SortCell>
               <TableCell>State</TableCell>
-              {isOwner && <TableCell align="right">Credit limit</TableCell>}
+              {isOwner && <SortCell k="creditLimit" s={sortState} align="right">Credit limit</SortCell>}
               {isOwner && <TableCell align="right">Owes</TableCell>}
               <TableCell align="right">Actions</TableCell>
             </TableRow>

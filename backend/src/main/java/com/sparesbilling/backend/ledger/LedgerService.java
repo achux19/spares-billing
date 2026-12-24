@@ -82,12 +82,22 @@ public class LedgerService {
 
     @Transactional(readOnly = true)
     public LedgerResponse statement(Long customerId, LocalDate from, LocalDate to) {
+        return statement(customerId, from, to, false);
+    }
+
+    /**
+     * hideCancelled = true (used for the printed/PDF statement): cancelled bills and reversed receipts are left out
+     * completely (the entry AND its cancel/reverse entry, which cancel each other), so balances are unchanged.
+     */
+    @Transactional(readOnly = true)
+    public LedgerResponse statement(Long customerId, LocalDate from, LocalDate to, boolean hideCancelled) {
         Customer c = find(customerId);
         List<Row> rows = new ArrayList<>();
         Map<Long, String> invoiceNos = new HashMap<>();
 
         for (Invoice i : invoiceRepository.findByCustomerIdOrderByIdAsc(customerId)) {
             invoiceNos.put(i.getId(), i.getInvoiceNo());
+            if (hideCancelled && i.getStatus() == InvoiceStatus.CANCELLED) continue;
             rows.add(new Row(i.getInvoiceDate(), 0, i.getId(), "INVOICE", i.getInvoiceNo(),
                     "Sale", i.getGrandTotal(), BigDecimal.ZERO));
             if (i.getStatus() == InvoiceStatus.CANCELLED && i.getCancelledAt() != null) {
@@ -101,6 +111,7 @@ public class LedgerService {
             if (p.getReference() != null) desc += " " + p.getReference();
             String against = invoiceNos.get(p.getInvoiceId());
             if (against != null) desc += " (against " + against + ")";
+            if (hideCancelled && p.getStatus() == PaymentStatus.REVERSED) continue;
             rows.add(new Row(p.getPaymentDate(), 1, p.getId(), "PAYMENT", "Receipt #" + p.getId(),
                     desc, BigDecimal.ZERO, p.getAmount()));
             if (p.getStatus() == PaymentStatus.REVERSED && p.getReversedAt() != null) {

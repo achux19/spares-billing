@@ -9,6 +9,7 @@ import { api, errorMessage } from '../../api/client'
 import { fmtDate } from '../../utils/format'
 import { when, type AdminShop } from './adminTypes'
 import { CreateShopDialog, EditShopDialog, FeaturesDialog, ShopUsersDialog, WebsiteContentDialog, WebsiteDialog } from './AdminDialogs'
+import { SortCell, useLocalSort } from '../../components/SortCell'
 
 export default function AdminShopsPage() {
   const qc = useQueryClient()
@@ -38,12 +39,16 @@ export default function AdminShopsPage() {
     if (window.confirm(msg)) toggle.mutate(s)
   }
 
-  const list = shops.data ?? []
+  const all = shops.data ?? []
+  const { rows: list, s: sortState } = useLocalSort(all, {
+    shop: (x) => x.name, status: (x) => x.status, users: (x) => x.activeUserCount, bills: (x) => x.invoiceCount,
+    lastBill: (x) => x.lastInvoiceDate, lastLogin: (x) => x.lastLoginAt, modules: (x) => x.features.length,
+  })
 
   return (
     <>
       <Box sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-        <Typography variant="h5" sx={{ flexGrow: 1 }}>Shops ({list.length})</Typography>
+        <Typography variant="h5" sx={{ flexGrow: 1 }}>Shops ({all.length})</Typography>
         <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreating(true)}>New shop</Button>
       </Box>
 
@@ -55,13 +60,13 @@ export default function AdminShopsPage() {
         <Table size="small">
           <TableHead>
             <TableRow>
-              <TableCell>Shop</TableCell>
-              <TableCell>Status</TableCell>
-              <TableCell align="right">Users</TableCell>
-              <TableCell align="right">Bills</TableCell>
-              <TableCell>Last bill</TableCell>
-              <TableCell>Last login</TableCell>
-              <TableCell>Modules</TableCell>
+              <SortCell k="shop" s={sortState}>Shop</SortCell>
+              <SortCell k="status" s={sortState}>Status</SortCell>
+              <SortCell k="users" s={sortState} align="right">Users</SortCell>
+              <SortCell k="bills" s={sortState} align="right">Bills</SortCell>
+              <SortCell k="lastBill" s={sortState}>Last bill</SortCell>
+              <SortCell k="lastLogin" s={sortState}>Last login</SortCell>
+              <SortCell k="modules" s={sortState}>Modules</SortCell>
               <TableCell />
             </TableRow>
           </TableHead>

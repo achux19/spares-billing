@@ -19,8 +19,9 @@ public class CustomerController {
             @RequestParam(required = false) String q,
             @RequestParam(defaultValue = "false") boolean includeInactive,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        return customerService.search(q, includeInactive, page, size);
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String sort) {
+        return customerService.search(q, includeInactive, page, size, sort);
     }
 
     @GetMapping("/{id}")
