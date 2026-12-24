@@ -89,6 +89,58 @@ public class PaymentService {
         return new PaymentResult(amount, toResponses(created), ledgerService.balanceOf(customer));
     }
 
+    // ---------- edit ----------
+
+    /** Fix amount, date, method, reference, notes, or which bill the money is applied to. Bill dues are recalculated. */
+    @Transactional
+    public PaymentResponse update(Long id, PaymentUpdateRequest req) {
+        Payment p = paymentRepository.findByIdForUpdate(id)
+                .orElseThrow(() -> new NotFoundException("Payment not found"));
+        if (p.getStatus() == PaymentStatus.REVERSED) {
+            throw new IllegalArgumentException("A reversed payment cannot be edited");
+        }
+        if (p.getCustomerId() == null) {
+            throw new IllegalArgumentException("Payments on walk-in bills cannot be edited. Cancel the invoice instead.");
+        }
+        if (req.paymentDate().isAfter(LocalDate.now(SHOP_ZONE))) {
+            throw new IllegalArgumentException("Payment date cannot be in the future");
+        }
+        BigDecimal amount = req.amount().setScale(2, RoundingMode.HALF_UP);
+
+        // take the old amount off its old bill
+        if (p.getInvoiceId() != null) {
+            Invoice old = invoiceRepository.findByIdForUpdate(p.getInvoiceId())
+                    .orElseThrow(() -> new NotFoundException("Invoice not found"));
+            if (old.getPaidAmount().compareTo(p.getAmount()) < 0) {
+                throw new IllegalArgumentException(
+                        "Part of this payment was refunded through a credit note, so it cannot be edited.");
+            }
+            old.setPaidAmount(old.getPaidAmount().subtract(p.getAmount()));
+        }
+        // put the new amount on the chosen bill (same managed object if it is the same bill)
+        if (req.invoiceId() != null) {
+            Invoice inv = invoiceRepository.findByIdForUpdate(req.invoiceId())
+                    .orElseThrow(() -> new NotFoundException("Invoice not found"));
+            if (!p.getCustomerId().equals(inv.getCustomerId())) {
+                throw new IllegalArgumentException("This invoice does not belong to the payment's customer");
+            }
+            if (inv.getStatus() == InvoiceStatus.CANCELLED) {
+                throw new IllegalArgumentException("Invoice is cancelled");
+            }
+            if (amount.compareTo(inv.due()) > 0) {
+                throw new IllegalArgumentException("Amount is more than the invoice due (" + inv.due() + ")");
+            }
+            inv.setPaidAmount(inv.getPaidAmount().add(amount));
+        }
+        p.setInvoiceId(req.invoiceId());
+        p.setAmount(amount);
+        p.setMethod(req.method());
+        p.setPaymentDate(req.paymentDate());
+        p.setReference(ContactRules.blankToNull(req.reference()));
+        p.setNotes(ContactRules.blankToNull(req.notes()));
+        return toResponses(List.of(p)).get(0);
+    }
+
     // ---------- reverse ----------
 
     @Transactional

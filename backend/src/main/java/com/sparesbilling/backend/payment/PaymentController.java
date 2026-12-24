@@ -51,6 +51,12 @@ public class PaymentController {
         return paymentService.get(id);
     }
 
+    @PutMapping("/{id}")
+    @PreAuthorize("hasRole('OWNER')")
+    public PaymentResponse update(@PathVariable Long id, @Valid @RequestBody PaymentUpdateRequest req) {
+        return paymentService.update(id, req);
+    }
+
     @PostMapping("/{id}/reverse")
     @PreAuthorize("hasRole('OWNER')")
     public PaymentResponse reverse(@PathVariable Long id, @Valid @RequestBody PaymentReverseRequest req) {

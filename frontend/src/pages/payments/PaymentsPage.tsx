@@ -5,7 +5,7 @@ import {
   TableBody, TableCell, TableContainer, TableHead, TablePagination, TableRow, TextField, Typography,
 } from '@mui/material'
 import { api, errorMessage } from '../../api/client'
-import { inr, type CollectionSummary, type Customer, type PageResponse, type PaymentRow } from '../../api/types'
+import { inr, type CollectionSummary, type Customer, type InvoiceSummary, type PageResponse, type PaymentRow } from '../../api/types'
 import { useAuth } from '../../auth/AuthContext'
 import { fmtDate } from '../../utils/format'
 import CustomerPicker from '../billing/CustomerPicker'
@@ -23,6 +23,14 @@ export default function PaymentsPage() {
   const [status, setStatus] = useState('')
   const [page, setPage] = useState(0)
   const [size, setSize] = useState(20)
+  const [editing, setEditing] = useState<PaymentRow | null>(null)
+  const [eAmount, setEAmount] = useState('')
+  const [eDate, setEDate] = useState('')
+  const [eMethod, setEMethod] = useState('CASH')
+  const [eRef, setERef] = useState('')
+  const [eNotes, setENotes] = useState('')
+  const [eInvoice, setEInvoice] = useState('')
+  const [editError, setEditError] = useState('')
   const [reversing, setReversing] = useState<PaymentRow | null>(null)
   const [reason, setReason] = useState('')
   const [reverseError, setReverseError] = useState('')
@@ -54,6 +62,30 @@ export default function PaymentsPage() {
     onError: (e) => setReverseError(errorMessage(e)),
   })
 
+  const openEdit = (p: PaymentRow) => {
+    setEditing(p); setEAmount(String(p.amount)); setEDate(p.paymentDate); setEMethod(p.method)
+    setERef(p.reference ?? ''); setENotes(p.notes ?? ''); setEInvoice(p.invoiceId ? String(p.invoiceId) : ''); setEditError('')
+  }
+  const editInvoices = useQuery({
+    queryKey: ['edit-invoices', editing?.customerId],
+    enabled: !!editing,
+    queryFn: async () =>
+      (await api.get<PageResponse<InvoiceSummary>>('/invoices', {
+        params: { customerId: editing!.customerId, status: 'ACTIVE', size: 100 },
+      })).data.content.sort((a, b) => a.invoiceDate.localeCompare(b.invoiceDate) || a.id - b.id),
+  })
+  const save = useMutation({
+    mutationFn: () => api.put(`/payments/${editing!.id}`, {
+      amount: Number(eAmount), method: eMethod, paymentDate: eDate,
+      invoiceId: eInvoice ? Number(eInvoice) : null, reference: eRef.trim() || null, notes: eNotes.trim() || null,
+    }),
+    onSuccess: () => {
+      for (const k of ['payments', 'payment-summary', 'balance', 'dues', 'invoices', 'open-invoices', 'invoice', 'ledger', 'edit-invoices'])
+        qc.invalidateQueries({ queryKey: [k] })
+      setEditing(null)
+    },
+    onError: (e) => setEditError(errorMessage(e)),
+  })
   const closeReverse = () => { setReversing(null); setReason(''); setReverseError('') }
   const reset = <T,>(setter: (v: T) => void) => (v: T) => { setter(v); setPage(0) }
   // picking a customer shows all his payments (dates cleared); clearing goes back to today
@@ -137,6 +169,9 @@ export default function PaymentsPage() {
                     </TableCell>
                     <TableCell align="right">
                       {p.status === 'ACTIVE' && (
+                        <Button size="small" onClick={() => openEdit(p)}>Edit</Button>
+                      )}
+                      {p.status === 'ACTIVE' && (
                         <Button size="small" color="error" onClick={() => setReversing(p)}>Reverse</Button>
                       )}
                     </TableCell>
@@ -156,6 +191,38 @@ export default function PaymentsPage() {
           </TableContainer>
         </>
       )}
+
+      <Dialog open={!!editing} onClose={() => setEditing(null)} maxWidth="xs" fullWidth>
+        <DialogTitle>Edit payment{editing ? ` – ${editing.customerName}` : ''}</DialogTitle>
+        <DialogContent>
+          {editError && <Alert severity="error" sx={{ mb: 2, mt: 1 }}>{editError}</Alert>}
+          <Box sx={{ display: 'grid', gap: 2, mt: 1 }}>
+            <TextField label="Amount" type="number" value={eAmount} onChange={(e) => setEAmount(e.target.value)} />
+            <TextField label="Date" type="date" value={eDate} onChange={(e) => setEDate(e.target.value)}
+              slotProps={{ inputLabel: { shrink: true } }} />
+            <TextField select label="Method" value={eMethod} onChange={(e) => setEMethod(e.target.value)}>
+              {['CASH', 'UPI', 'CARD', 'BANK'].map((m) => <MenuItem key={m} value={m}>{m}</MenuItem>)}
+            </TextField>
+            <TextField select label="Applied to" value={eInvoice} onChange={(e) => setEInvoice(e.target.value)}
+              helperText="Choose the bill this money belongs to, or keep it on account"
+              slotProps={{ select: { displayEmpty: true }, inputLabel: { shrink: true } }}>
+              <MenuItem value="">On account (no bill)</MenuItem>
+              {(editInvoices.data ?? []).map((i) => (
+                <MenuItem key={i.id} value={String(i.id)}>
+                  {i.invoiceNo} · {fmtDate(i.invoiceDate)} · total {inr(i.grandTotal)}
+                </MenuItem>
+              ))}
+            </TextField>
+            <TextField label="Reference" value={eRef} onChange={(e) => setERef(e.target.value)} />
+            <TextField label="Notes" value={eNotes} onChange={(e) => setENotes(e.target.value)} />
+          </Box>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setEditing(null)}>Cancel</Button>
+          <Button variant="contained" disabled={save.isPending || !eAmount || Number(eAmount) <= 0 || !eDate}
+            onClick={() => { setEditError(''); save.mutate() }}>Save</Button>
+        </DialogActions>
+      </Dialog>
 
       <Dialog open={!!reversing} onClose={closeReverse} maxWidth="xs" fullWidth>
         <DialogTitle>Reverse payment</DialogTitle>
