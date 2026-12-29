@@ -315,7 +315,67 @@ public class InvoiceService {
         inv.setStatus(InvoiceStatus.CANCELLED);
         inv.setCancelledAt(LocalDateTime.now());
         inv.setCancelReason(reason.trim());
+        releasePaymentsOfCancelled(inv);
         return toResponse(inv);
+    }
+
+    /**
+     * Money received against a bill that is now cancelled must not stay stuck on it. It is taken off the cancelled bill
+     * and applied to the customer's oldest unpaid bills (same as "Receive payment" on account); any rest stays as advance.
+     */
+    private void releasePaymentsOfCancelled(Invoice cancelled) {
+        if (cancelled.getCustomerId() == null) return;                       // walk-in: nothing to move
+        List<com.sparesbilling.backend.payment.Payment> freed = paymentRepository.findActiveByInvoiceId(cancelled.getId());
+        if (freed.isEmpty()) return;
+        java.math.BigDecimal total = java.math.BigDecimal.ZERO;
+        for (var p : freed) {
+            total = total.add(p.getAmount());
+        }
+        cancelled.setPaidAmount(cancelled.getPaidAmount().subtract(total).max(java.math.BigDecimal.ZERO));
+        for (var p : freed) {
+            p.setInvoiceId(null);
+        }
+        invoiceRepository.flush();
+        for (var p : freed) {
+            java.math.BigDecimal remaining = p.getAmount();
+            boolean first = true;
+            for (Invoice open : invoiceRepository.findOpenInvoicesForUpdate(cancelled.getCustomerId())) {
+                if (remaining.signum() == 0) break;
+                java.math.BigDecimal part = remaining.min(open.due());
+                var target = p;
+                if (!first) {
+                    target = new com.sparesbilling.backend.payment.Payment();
+                    target.setCustomerId(p.getCustomerId());
+                    target.setMethod(p.getMethod());
+                    target.setReference(p.getReference());
+                    target.setPaymentDate(p.getPaymentDate());
+                    target.setNotes(p.getNotes());
+                    target.setCreatedBy(p.getCreatedBy());
+                    target.setCreatedAt(p.getCreatedAt());
+                }
+                target.setInvoiceId(open.getId());
+                target.setAmount(part);
+                open.setPaidAmount(open.getPaidAmount().add(part));
+                if (!first) paymentRepository.save(target);
+                first = false;
+                remaining = remaining.subtract(part);
+                invoiceRepository.flush();
+            }
+            if (remaining.signum() > 0 && !first) {                           // rest stays on account as advance
+                var rest = new com.sparesbilling.backend.payment.Payment();
+                rest.setCustomerId(p.getCustomerId());
+                rest.setMethod(p.getMethod());
+                rest.setReference(p.getReference());
+                rest.setPaymentDate(p.getPaymentDate());
+                rest.setNotes(p.getNotes());
+                rest.setCreatedBy(p.getCreatedBy());
+                rest.setCreatedAt(p.getCreatedAt());
+                rest.setAmount(remaining);
+                paymentRepository.save(rest);
+            } else if (remaining.signum() > 0) {
+                p.setAmount(remaining);                                       // nothing to settle: whole amount on account
+            }
+        }
     }
 
     // ---------- helpers ----------

@@ -106,14 +106,28 @@ public class LedgerService {
                         BigDecimal.ZERO, i.getGrandTotal()));
             }
         }
+        // One payment the customer made can be stored as several rows (it was settled against several bills).
+        // The customer gave one amount, so the statement shows it as one line.
+        Map<String, List<Payment>> groups = new LinkedHashMap<>();
         for (Payment p : paymentRepository.findByCustomerIdOrderByIdAsc(customerId)) {
+            if (hideCancelled && p.getStatus() == PaymentStatus.REVERSED) continue;
+            String key = p.getStatus() == PaymentStatus.ACTIVE
+                    ? p.getPaymentDate() + "|" + p.getMethod() + "|" + nvl(p.getReference()) + "|" + nvl(p.getNotes())
+                      + "|" + p.getCreatedBy() + "|" + p.getCreatedAt().withNano(0)
+                    : "id" + p.getId();                                   // reversed receipts stay separate
+            groups.computeIfAbsent(key, k -> new ArrayList<>()).add(p);
+        }
+        for (List<Payment> g : groups.values()) {
+            Payment p = g.get(0);
+            BigDecimal amount = g.stream().map(Payment::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
             String desc = p.getMethod().name();
             if (p.getReference() != null) desc += " " + p.getReference();
-            String against = invoiceNos.get(p.getInvoiceId());
-            if (against != null) desc += " (against " + against + ")";
-            if (hideCancelled && p.getStatus() == PaymentStatus.REVERSED) continue;
+            if (g.size() == 1) {
+                String against = invoiceNos.get(p.getInvoiceId());
+                if (against != null) desc += " (against " + against + ")";
+            }
             rows.add(new Row(p.getPaymentDate(), 1, p.getId(), "PAYMENT", "Receipt #" + p.getId(),
-                    desc, BigDecimal.ZERO, p.getAmount()));
+                    desc, BigDecimal.ZERO, amount));
             if (p.getStatus() == PaymentStatus.REVERSED && p.getReversedAt() != null) {
                 rows.add(new Row(p.getReversedAt().toLocalDate(), 2, p.getId(), "PAYMENT_REVERSED",
                         "Receipt #" + p.getId(), "Reversed: " + p.getReverseReason(),
@@ -157,6 +171,10 @@ public class LedgerService {
 
     private Customer find(Long id) {
         return customerRepository.findById(id).orElseThrow(() -> new NotFoundException("Customer not found"));
+    }
+
+    private static String nvl(String v) {
+        return v == null ? "" : v;
     }
 
     private static BigDecimal nz(BigDecimal v) {
