@@ -27,6 +27,7 @@ public class FeatureInterceptor implements HandlerInterceptor {
             new Rule(Pattern.compile("^/api/quotations(/.*)?$"), Feature.QUOTATIONS),
             new Rule(Pattern.compile("^/api/credit-notes(/.*)?$"), Feature.CREDIT_NOTES),
             new Rule(Pattern.compile("^/api/invoices/[^/]+/eway(/.*)?$"), Feature.EWAY),
+            new Rule(Pattern.compile("^/api/(insights|followups)(/.*)?$"), Feature.INSIGHTS),
             new Rule(Pattern.compile("^/api/reports(?!/dashboard($|/))(/.*)?$"), Feature.REPORTS)
     );
 

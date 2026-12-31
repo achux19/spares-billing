@@ -58,6 +58,10 @@ public class ShopSettings implements TenantOwned {
     @Column(name = "upi_id", length = 100)
     private String upiId;
 
+    /** Print the final price of one piece (after discount, with GST) as a column on the bill. */
+    @Column(name = "show_net_rate", nullable = false)
+    private boolean showNetRate = false;
+
     @TenantId
     @Column(name = "shop_id", nullable = false, updatable = false)
     private Long shopId;

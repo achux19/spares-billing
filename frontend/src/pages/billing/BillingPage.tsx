@@ -229,7 +229,7 @@ export default function BillingPage() {
                 <TableCell>#</TableCell>
                 <TableCell>Part</TableCell>
                 <TableCell align="right">Price</TableCell>
-                <TableCell align="right" sx={{ width: 110 }}>Qty</TableCell>
+                <TableCell align="right" sx={{ width: 170, minWidth: 170 }}>Qty</TableCell>
                 <TableCell align="right" sx={{ width: 120 }}>Disc %</TableCell>
                 <TableCell align="right" sx={{ width: 150 }}>Discount ₹</TableCell>
                 <TableCell align="right">Amount</TableCell>
@@ -255,12 +255,12 @@ export default function BillingPage() {
                       <PriceSelect line={l} onPick={(pt) => updateLine(l.product.id,
                         pt && !pt.current ? { priceId: pt.id, price: pt.sellingPrice } : { priceId: null, price: null })} />
                     </TableCell>
-                    <TableCell align="right">
+                    <TableCell align="right" sx={{ minWidth: 170 }}>
                       <TextField size="small" type="number" fullWidth value={l.qty} error={over}
                         inputRef={(el) => { qtyRefs.current[l.product.id] = el }}
                         onChange={(e) => updateLine(l.product.id, { qty: e.target.value })}
                         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); searchRef.current?.focus() } }}
-                        slotProps={{ htmlInput: { min: 1, style: { textAlign: 'right' } },
+                        slotProps={{ htmlInput: { min: 1, style: { textAlign: 'right', minWidth: 60 } },
                           input: { endAdornment: <InputAdornment position="end">{l.product.unit ?? 'NOS'}</InputAdornment> } }} />
                     </TableCell>
                     <TableCell align="right">
@@ -274,7 +274,14 @@ export default function BillingPage() {
                         onChange={(e) => updateLine(l.product.id, { discount: e.target.value, discountPct: '' })}
                         slotProps={{ htmlInput: { min: 0, style: { textAlign: 'right' } } }} />
                     </TableCell>
-                    <TableCell align="right" sx={{ fontWeight: 600 }}>{inr(calc[i].net)}</TableCell>
+                    <TableCell align="right" sx={{ fontWeight: 600 }}>
+                      {inr(calc[i].net)}
+                      {calc[i].qty > 1 && (
+                        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', fontWeight: 400 }}>
+                          {inr(calc[i].net / calc[i].qty)} each
+                        </Typography>
+                      )}
+                    </TableCell>
                     <TableCell align="right">
                       <IconButton size="small" onClick={() => removeLine(l.product.id)}><DeleteIcon fontSize="small" /></IconButton>
                     </TableCell>

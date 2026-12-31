@@ -417,6 +417,7 @@ export interface ShopSettings {
   bankAccountNo: string | null
   bankIfsc: string | null
   upiId: string | null
+  showNetRate: boolean
 }
 export interface EwayDetails {
   invoiceId: number

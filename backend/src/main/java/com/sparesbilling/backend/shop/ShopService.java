@@ -38,6 +38,7 @@ public class ShopService {
         String ifsc = ContactRules.blankToNull(req.bankIfsc());
         s.setBankIfsc(ifsc == null ? null : ifsc.trim().toUpperCase());
         s.setUpiId(ContactRules.blankToNull(req.upiId()));
+        if (req.showNetRate() != null) s.setShowNetRate(req.showNetRate());
         return ShopSettingsResponse.from(s);
     }
 

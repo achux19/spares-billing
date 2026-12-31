@@ -4,6 +4,8 @@ import A4Header from '../../components/A4Header'
 import PrintLogo from '../../components/PrintLogo'
 
 const n2 = (n: number | null | undefined) => (n ?? 0).toFixed(2)
+// final price of one piece: after discount, with GST
+const perPiece = (total: number, qty: number) => (qty > 0 ? (total / qty).toFixed(2) : '')
 
 export default function PrintableInvoice({
 inv,
@@ -39,6 +41,7 @@ ewayNo?: string | null
                   {l.description}
                   <br />
                   {l.quantity} x {n2(l.unitPrice)}{l.discountAmount > 0 ? ` (-${n2(l.discountAmount)})` : ''}
+                  {inv.shop.showNetRate && l.quantity > 0 && <><br />Net {perPiece(l.lineTotal, l.quantity)} per piece (with GST)</>}
                 </td>
                 <td className="num" style={{ verticalAlign: 'bottom' }}>{n2(l.lineTotal)}</td>
               </tr>
@@ -99,6 +102,7 @@ ewayNo?: string | null
             <th>#</th><th>Description</th><th>HSN</th><th>Qty</th><th>Rate</th><th>Disc</th>
             <th>Taxable</th><th>GST%</th>
             {igst ? <th>IGST</th> : <><th>CGST</th><th>SGST</th></>}
+            {inv.shop.showNetRate && <th>Net rate / unit</th>}
             <th>Amount</th>
           </tr>
         </thead>
@@ -115,11 +119,17 @@ ewayNo?: string | null
               <td className="num">{l.gstRate}</td>
               {igst ? <td className="num">{n2(l.igstAmount)}</td>
                 : <><td className="num">{n2(l.cgstAmount)}</td><td className="num">{n2(l.sgstAmount)}</td></>}
+              {inv.shop.showNetRate && <td className="num">{perPiece(l.lineTotal, l.quantity)}</td>}
               <td className="num">{n2(l.lineTotal)}</td>
             </tr>
           ))}
         </tbody>
       </table>
+      {inv.shop.showNetRate && (
+        <div style={{ fontSize: 10, marginTop: 2 }}>
+          Net rate / unit = price of one piece after discount, including GST (Amount ÷ Qty, rounded).
+        </div>
+      )}
 
       <table style={{ marginTop: 10 }}>
         <tbody>

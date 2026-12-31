@@ -18,5 +18,6 @@ public record ShopSettingsRequest(
         @Pattern(regexp = "^$|^[0-9]{6,30}$", message = "Account number must be digits only") String bankAccountNo,
         @Pattern(regexp = "^$|^[A-Za-z]{4}0[A-Za-z0-9]{6}$", message = "IFSC looks wrong (example: SBIN0001234)")
         String bankIfsc,
-        @Size(max = 100) String upiId
+        @Size(max = 100) String upiId,
+        Boolean showNetRate
 ) {}

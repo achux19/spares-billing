@@ -24,6 +24,8 @@ import EnquiriesPage from './pages/enquiries/EnquiriesPage'
 import EnquiryFormPage from './pages/enquiries/EnquiryFormPage'
 import SuppliersPage from './pages/suppliers/SuppliersPage'
 import ReportsPage from './pages/reports/ReportsPage'
+import InsightsPage from './pages/insights/InsightsPage'
+import CustomerProfilePage from './pages/insights/CustomerProfilePage'
 import SettingsPage from './pages/settings/SettingsPage'
 import UsersPage from './pages/users/UsersPage'
 import GlobalInputStyles from './components/GlobalInputStyles'
@@ -74,6 +76,10 @@ export default function App() {
                   </Route>
                   <Route element={<ProtectedRoute feature="WEBSITE_CONTENT" />}>
                     <Route path="/website-content" element={<WebsiteContentPage />} />
+                  </Route>
+                  <Route element={<ProtectedRoute feature="INSIGHTS" />}>
+                    <Route path="/insights" element={<InsightsPage />} />
+                    <Route path="/customers/:id/profile" element={<CustomerProfilePage />} />
                   </Route>
                   <Route element={<ProtectedRoute feature="REPORTS" />}>
                     <Route path="/reports" element={<ReportsPage />} />

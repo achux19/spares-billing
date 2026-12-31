@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Alert, Box, Button, MenuItem, Paper, TextField, Typography } from '@mui/material'
+import { Alert, Box, Button, Checkbox, FormControlLabel, MenuItem, Paper, TextField, Typography } from '@mui/material'
 import { api, errorMessage } from '../../api/client'
 import type { ShopSettings, StateItem } from '../../api/types'
 import { splitServerMessage } from '../../utils/formErrors'
@@ -40,6 +40,7 @@ export default function SettingsPage() {
   const [errors, setErrors] = useState<Partial<Record<FieldKey, string>>>({})
   const [general, setGeneral] = useState<string[]>([])
   const [saved, setSaved] = useState(false)
+  const [showNetRate, setShowNetRate] = useState<boolean | null>(null)
 
   const shop = useQuery({
     queryKey: ['shop'],
@@ -50,7 +51,9 @@ export default function SettingsPage() {
     queryFn: async () => (await api.get<StateItem[]>('/states')).data,
   })
 
-  useEffect(() => { if (shop.data && !f) setF(toForm(shop.data)) }, [shop.data, f])
+  useEffect(() => {
+    if (shop.data && !f) { setF(toForm(shop.data)); setShowNetRate(shop.data.showNetRate) }
+  }, [shop.data, f])
 
   const save = useMutation({
     mutationFn: async (v: Form) =>
@@ -58,11 +61,12 @@ export default function SettingsPage() {
         ...v,
         gstin: v.gstin.trim().toUpperCase(),
         bankIfsc: v.bankIfsc.trim().toUpperCase(),
+        showNetRate: showNetRate ?? undefined,
       })).data,
     onSuccess: (s) => {
       qc.setQueryData(['shop'], s)
       qc.invalidateQueries({ queryKey: ['shop'] })
-      setF(toForm(s))
+      setF(toForm(s)); setShowNetRate(s.showNetRate)
       setErrors({}); setGeneral([]); setSaved(true)
     },
     onError: (e) => {
@@ -123,6 +127,17 @@ export default function SettingsPage() {
         {field('bankAccountNo', 'Account number')}
         {field('bankIfsc', 'IFSC code')}
         {field('upiId', 'UPI ID (optional)')}
+      </Paper>
+
+      <Paper sx={{ p: 2, mb: 2 }}>
+        <Typography variant="h6">Bill</Typography>
+        <FormControlLabel
+          control={<Checkbox checked={!!showNetRate} onChange={(e) => { setShowNetRate(e.target.checked); setSaved(false) }} />}
+          label="Show rate per piece on the bill"
+        />
+        <Typography variant="body2" color="text.secondary">
+          Adds a "Net rate / unit" column: the final price of one piece after discount, with GST. The other columns stay as they are.
+        </Typography>
       </Paper>
 
       {isOwner && has('WEBSITE') && (

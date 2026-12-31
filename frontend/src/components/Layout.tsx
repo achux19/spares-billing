@@ -48,6 +48,7 @@ const NAV: Entry[] = [
       { label: 'Catalogue PDF', to: '/website-catalogue', ownerOnly: true, feature: 'WEBSITE' },
     ],
   },
+  { label: 'Insights', to: '/insights', ownerOnly: true, feature: 'INSIGHTS' },
   { label: 'Reports', to: '/reports', ownerOnly: true, feature: 'REPORTS' },
 ]
 

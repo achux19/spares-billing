@@ -8,7 +8,8 @@ public enum Feature {
     EWAY("E-way bill helper"),
     REPORTS("Reports"),
     WEBSITE("Customer website"),
-    WEBSITE_CONTENT("Edit website content (shop owner)");
+    WEBSITE_CONTENT("Edit website content (shop owner)"),
+    INSIGHTS("Dashboards: customers (CRM) and stock");
 
     private final String label;
 
